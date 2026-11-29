@@ -1,26 +1,13 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using NodePulse.Models;
 using NodePulse.Services.Multiplayer;
 using System;
-using System.Collections.ObjectModel;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace NodePulse.ViewModels;
-
-public enum MultiplayerTabKind
-{
-    Terracotta,
-    Linker
-}
-
-public partial class MultiplayerTabItem : ObservableObject
-{
-    public MultiplayerTabKind Kind { get; set; }
-    public string DisplayName { get; set; } = "";
-
-    [ObservableProperty] private bool _isSelected;
-}
 
 public partial class MultiplayerViewModel : ObservableObject
 {
@@ -29,62 +16,45 @@ public partial class MultiplayerViewModel : ObservableObject
     public static MultiplayerViewModel? Current => _instance;
 
     private readonly TerracottaService _service = new();
-    private readonly LinkerService _linker = new();
     private bool _disposed;
 
-    // ================================================================
-    // Tab
-    // ================================================================
-
-    public ObservableCollection<MultiplayerTabItem> Tabs { get; } = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStopped))]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyPropertyChangedFor(nameof(IsBusy))]
+    [NotifyPropertyChangedFor(nameof(IsHostReady))]
+    [NotifyPropertyChangedFor(nameof(IsGuestReady))]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    private string _stateName = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTerracottaTab))]
-    [NotifyPropertyChangedFor(nameof(IsLinkerTab))]
-    private MultiplayerTabKind _selectedTab = MultiplayerTabKind.Terracotta;
+    [NotifyPropertyChangedFor(nameof(IsStopped))]
+    private bool _isConsentRequired;
 
-    public bool IsTerracottaTab => SelectedTab == MultiplayerTabKind.Terracotta;
-    public bool IsLinkerTab => SelectedTab == MultiplayerTabKind.Linker;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStartStatus))]
+    private bool _isCoreDownloading;
+    [ObservableProperty] private bool _isDownloadFailed;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStartStatus))]
+    private bool _isStarting;
+    [ObservableProperty] private double _coreDownloadPercent;
+    [ObservableProperty] private string _coreDownloadStatus = "";
 
-    private void InitTabs()
-    {
-        Tabs.Add(new MultiplayerTabItem
-        {
-            Kind = MultiplayerTabKind.Terracotta,
-            DisplayName = "陶瓦联机",
-            IsSelected = true
-        });
-        Tabs.Add(new MultiplayerTabItem
-        {
-            Kind = MultiplayerTabKind.Linker,
-            DisplayName = "Linker联机"
-        });
-    }
-
-    [RelayCommand]
-    private void SelectTab(MultiplayerTabItem? tab)
-    {
-        if (tab == null) return;
-        foreach (var t in Tabs) t.IsSelected = (t == tab);
-        SelectedTab = tab.Kind;
-
-        if (tab.Kind == MultiplayerTabKind.Linker)
-            RefreshLinkerReady();
-    }
-
-    // ================================================================
-    // 陶瓦联机
-    // ================================================================
-
-    [ObservableProperty] private bool _isRunning;
-    [ObservableProperty] private string _stateName = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStopped))]
+    private bool _isRunning;
     [ObservableProperty] private string _roomCode = "";
     [ObservableProperty] private string _inputRoomCode = "";
     [ObservableProperty] private string _playerName = "Player";
     [ObservableProperty] private string _statusText = "未启动";
     [ObservableProperty] private string _errorText = "";
+    [ObservableProperty] private string _copyrightText = "陶瓦联机 © Terracotta 团队";
 
-    public bool IsStopped => !IsRunning;
+    public const string ProjectUrl = "https://gitee.com/burningtnt/Terracotta";
+
+    public bool IsStopped => !IsRunning && !IsConsentRequired;
+    public bool ShowStartStatus => !IsCoreDownloading && !IsStarting;
     public bool IsIdle => IsRunning && StateName == TerracottaStateNames.Waiting;
     public bool IsBusy => StateName is TerracottaStateNames.HostScanning
                               or TerracottaStateNames.HostStarting
@@ -96,9 +66,204 @@ public partial class MultiplayerViewModel : ObservableObject
 
     private MultiplayerViewModel()
     {
-        InitTabs();
         _service.StateChanged += OnTerracottaStateChanged;
-        _linker.LogReceived += s => System.Diagnostics.Debug.WriteLine($"[Linker] {s}");
+        RefreshCoreState();
+    }
+
+    public void RefreshCoreState()
+    {
+        IsConsentRequired = !TerracottaBinaryManager.HasAcceptedTerms();
+    }
+
+    public event EventHandler? DeclineRequested;
+
+    [RelayCommand]
+    private void AcceptTerms()
+    {
+        TerracottaBinaryManager.AcceptTerms();
+        IsConsentRequired = false;
+        RaiseDerived();
+
+        ErrorText = "";
+
+        _ = EnsureStartedAsync();
+    }
+
+    public async Task EnsureStartedAsync()
+    {
+        if (IsConsentRequired || IsRunning || IsStarting || IsCoreDownloading) return;
+
+        if (!TerracottaBinaryManager.IsInstalled())
+        {
+            await DownloadCoreAsync();
+            if (!TerracottaBinaryManager.IsInstalled()) return;
+        }
+
+        await StartAsync();
+    }
+
+    [RelayCommand]
+    private void DeclineTerms() => DeclineRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void OpenProjectUrl()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = ProjectUrl,
+                    UseShellExecute = true
+                });
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    private async Task DownloadCoreAsync()
+    {
+        if (IsCoreDownloading) return;
+
+        if (TerracottaBinaryManager.IsInstalled())
+        {
+            CoreDownloadPercent = 100;
+            CoreDownloadStatus = "陶瓦联机核心已就绪";
+            return;
+        }
+
+        IsCoreDownloading = true;
+        IsDownloadFailed = false;
+        ErrorText = "";
+        CoreDownloadPercent = 0;
+        CoreDownloadStatus = "正在准备下载陶瓦联机核心...";
+
+        var globalVm = DownloadViewModel.Instance;
+
+        var job = new DownloadJob
+        {
+            VersionId = "陶瓦联机核心",
+            VersionName = "Terracotta",
+            VersionType = "联机组件",
+            State = DownloadJobState.Running,
+            Cts = new CancellationTokenSource(),
+            Stage = "准备下载陶瓦联机核心",
+            StageDescription = "正在获取陶瓦联机核心信息...",
+            FilesTotal = 1,
+            LastSpeedTime = DateTime.UtcNow,
+            LastByteChangeTime = DateTime.UtcNow
+        };
+
+        globalVm.AddExternalJob(job);
+
+        var progress = new LatestOnlyProgress<TerracottaDownloadProgress>(p =>
+        {
+            CoreDownloadPercent = p.Percent;
+            CoreDownloadStatus = p.Status;
+
+            job.TotalPercent = p.Percent;
+            job.DisplayPercent = p.Percent;
+            job.StagePercent = p.Percent;
+            job.FilesPercent = p.Percent;
+            job.BytesPercent = p.Percent;
+            job.Stage = p.Status;
+            job.StageDescription = p.Status;
+
+            if (p.Total > 0)
+            {
+                job.FilesTotal = 1;
+                job.FilesDone = p.Percent >= 100 ? 1 : 0;
+                job.DownloadedSize = FormatSize(p.Received);
+                job.TotalSize = FormatSize(p.Total);
+            }
+            else if (p.Received > 0)
+            {
+                job.DownloadedSize = FormatSize(p.Received);
+            }
+
+            UpdateJobSpeed(job, p.Received);
+            globalVm.NotifyExternalJobUpdated();
+        });
+
+        try
+        {
+            await TerracottaBinaryManager.DownloadAsync(progress, job.Cts.Token);
+
+            job.TotalPercent = 100;
+            job.DisplayPercent = 100;
+            job.StagePercent = 100;
+            job.FilesPercent = 100;
+            job.BytesPercent = 100;
+            job.FilesTotal = 1;
+            job.FilesDone = 1;
+            job.State = DownloadJobState.Completed;
+            job.Stage = "已完成";
+            job.StageDescription = "陶瓦联机核心已就绪";
+
+            CoreDownloadPercent = 100;
+            CoreDownloadStatus = "陶瓦联机核心已就绪";
+            StatusText = "核心已就绪，正在启动联机...";
+        }
+        catch (OperationCanceledException)
+        {
+            job.State = DownloadJobState.Cancelled;
+            job.Stage = "已取消";
+            job.StageDescription = "已取消下载陶瓦联机核心";
+            CoreDownloadStatus = "下载已取消";
+        }
+        catch (Exception ex)
+        {
+            job.State = DownloadJobState.Failed;
+            job.Stage = "失败";
+            job.StageDescription = ex.Message;
+            ErrorText = ex.Message;
+            CoreDownloadStatus = $"下载失败：{ex.Message}";
+            IsDownloadFailed = true;
+        }
+        finally
+        {
+            IsCoreDownloading = false;
+            globalVm.NotifyExternalJobUpdated();
+            _ = Task.Delay(3000).ContinueWith(_ => globalVm.RemoveExternalJob(job));
+        }
+    }
+
+    private static void UpdateJobSpeed(DownloadJob job, long received)
+    {
+        if (received <= 0) return;
+
+        var now = DateTime.UtcNow;
+        double dt = (now - job.LastSpeedTime).TotalSeconds;
+        if (dt < 0.5) return;
+
+        long delta = received - job.LastSpeedBytes;
+        if (delta > 0)
+        {
+            double instant = delta / dt;
+            job.SmoothedSpeed = job.SmoothedSpeed <= 0
+                ? instant
+                : job.SmoothedSpeed * 0.6 + instant * 0.4;
+
+            job.SpeedText = $"{FormatSize(job.SmoothedSpeed)}/s";
+            job.LastByteChangeTime = now;
+        }
+
+        job.LastSpeedBytes = received;
+        job.LastSpeedTime = now;
+    }
+
+    private static string FormatSize(double bytes)
+    {
+        if (bytes < 1024) return $"{bytes:F0} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024:F1} KB";
+        return $"{bytes / 1024 / 1024:F2} MB";
+    }
+
+    partial void OnIsRunningChanged(bool value)
+    {
+        CopyrightText = value
+            ? "联机功能由陶瓦联机提供，基于 EasyTier 的联机工具"
+            : "陶瓦联机 © Terracotta 团队";
     }
 
     private void OnTerracottaStateChanged(TerracottaState state)
@@ -142,9 +307,19 @@ public partial class MultiplayerViewModel : ObservableObject
     [RelayCommand]
     private async Task StartAsync()
     {
-        if (IsRunning) return;
+        if (IsRunning || IsStarting || IsCoreDownloading) return;
+
+        if (!TerracottaBinaryManager.IsInstalled())
+        {
+            ErrorText = "";
+            await DownloadCoreAsync();
+            if (!TerracottaBinaryManager.IsInstalled()) return;
+        }
+
         ErrorText = "";
+        IsDownloadFailed = false;
         StatusText = "正在启动陶瓦联机...";
+        IsStarting = true;
         try
         {
             await _service.StartAsync();
@@ -155,6 +330,10 @@ public partial class MultiplayerViewModel : ObservableObject
         {
             ErrorText = ex.Message;
             StatusText = $"启动失败：{ex.Message}";
+        }
+        finally
+        {
+            IsStarting = false;
         }
     }
 
@@ -204,259 +383,6 @@ public partial class MultiplayerViewModel : ObservableObject
         catch (Exception ex) { ErrorText = ex.Message; }
     }
 
-    // ================================================================
-    // Linker 联机
-    // ================================================================
-
-    [ObservableProperty] private bool _linkerIsRunning;
-    [ObservableProperty] private string _linkerStatus = "未启动";
-    [ObservableProperty] private string _linkerError = "";
-    [ObservableProperty] private bool _linkerIsBusy;
-    [ObservableProperty] private string _linkerWebUrl = "";
-
-    /// <summary>是否已下载 Linker 组件</summary>
-    [ObservableProperty] private bool _linkerIsReady;
-
-    /// <summary>下载进度 0-100</summary>
-    [ObservableProperty] private double _linkerDownloadProgress;
-
-    /// <summary>是否正在下载</summary>
-    [ObservableProperty] private bool _linkerIsDownloading;
-
-    public bool LinkerIsIdle => !LinkerIsRunning;
-
-    /// <summary>需要下载（未就绪且不在下载中）</summary>
-    public bool LinkerNeedsDownload => !LinkerIsReady && !LinkerIsDownloading;
-
-    /// <summary>已就绪且未运行（可以点启动）</summary>
-    public bool LinkerCanStart => LinkerIsReady && !LinkerIsRunning;
-
-    partial void OnLinkerIsRunningChanged(bool value)
-    {
-        OnPropertyChanged(nameof(LinkerIsIdle));
-        OnPropertyChanged(nameof(LinkerCanStart));
-    }
-
-    partial void OnLinkerIsReadyChanged(bool value)
-    {
-        OnPropertyChanged(nameof(LinkerNeedsDownload));
-        OnPropertyChanged(nameof(LinkerCanStart));
-    }
-
-    partial void OnLinkerIsDownloadingChanged(bool value)
-    {
-        OnPropertyChanged(nameof(LinkerNeedsDownload));
-    }
-
-    /// <summary>刷新 Linker 就绪状态</summary>
-    public void RefreshLinkerReady()
-    {
-        try
-        {
-            LinkerIsReady = LinkerBinaryManager.IsReady();
-        }
-        catch
-        {
-            LinkerIsReady = false;
-        }
-    }
-
-    // ----------------------------------------------------------------
-    // 一键下载
-    // ----------------------------------------------------------------
-
-    [RelayCommand]
-    private async Task LinkerDownloadAsync()
-    {
-        if (LinkerIsDownloading) return;
-
-        LinkerIsDownloading = true;
-        LinkerIsReady = false;
-        LinkerError = "";
-        LinkerDownloadProgress = 0;
-
-        try
-        {
-            var url = LinkerBinaryManager.GetDownloadUrl();
-            if (string.IsNullOrEmpty(url))
-            {
-                LinkerError = "当前平台暂不支持自动下载，请手动下载。";
-                return;
-            }
-
-            LinkerStatus = $"正在下载 Linker ({LinkerBinaryManager.LinkerVersion})...";
-
-            var progress = new Progress<double>(p =>
-            {
-                LinkerDownloadProgress = p;
-                if (p < 80)
-                    LinkerStatus = $"正在下载... {p:F0}%";
-                else if (p < 100)
-                    LinkerStatus = "正在解压...";
-            });
-
-            await Task.Run(async () =>
-            {
-                await LinkerBinaryManager.DownloadAndExtractAsync(progress);
-            });
-
-            LinkerIsReady = true;
-            LinkerDownloadProgress = 100;
-            LinkerStatus = "✅ Linker 下载完成，可以启动。";
-        }
-        catch (Exception ex)
-        {
-            LinkerError = $"下载失败：{ex.Message}";
-            LinkerStatus = "下载失败";
-        }
-        finally
-        {
-            LinkerIsDownloading = false;
-            RefreshLinkerReady();
-        }
-    }
-
-    // ----------------------------------------------------------------
-    // 启动
-    // ----------------------------------------------------------------
-
-    [RelayCommand]
-    private async Task LinkerStartAsync()
-    {
-        if (LinkerIsRunning) return;
-
-        LinkerIsBusy = true;
-        LinkerError = "";
-        LinkerStatus = "正在启动 Linker（请在弹出的 UAC 对话框中点击「是」）...";
-
-        try
-        {
-            await _linker.StartAsync();
-
-            LinkerIsRunning = true;
-            LinkerWebUrl = _linker.WebUrl;
-            LinkerStatus = $"已启动，管理界面：{_linker.WebUrl}";
-
-            // 自动打开浏览器
-            _linker.OpenWebUi();
-        }
-        catch (Exception ex)
-        {
-            LinkerError = ex.Message;
-            LinkerStatus = "启动失败";
-        }
-        finally
-        {
-            LinkerIsBusy = false;
-        }
-    }
-
-    // ----------------------------------------------------------------
-    // 重启（首次初始化 / 配置改动后重新加载）
-    // ----------------------------------------------------------------
-
-    [RelayCommand]
-    private async Task LinkerRestartAsync()
-    {
-        if (LinkerIsBusy) return;
-
-        LinkerIsBusy = true;
-        LinkerError = "";
-        LinkerStatus = "正在重启 Linker...";
-
-        try
-        {
-            // 1. 停止当前进程
-            try { _linker.Stop(); } catch { }
-            LinkerIsRunning = false;
-            LinkerWebUrl = "";
-
-            // 2. 等待端口释放
-            await Task.Delay(1500);
-
-            // 3. 重新启动
-            await _linker.StartAsync();
-
-            LinkerIsRunning = true;
-            LinkerWebUrl = _linker.WebUrl;
-            LinkerStatus = $"已重启，管理界面：{_linker.WebUrl}";
-
-            // 4. 稍等片刻再打开浏览器，确保 Web UI 起来
-            await Task.Delay(800);
-            _linker.OpenWebUi();
-        }
-        catch (Exception ex)
-        {
-            LinkerError = ex.Message;
-            LinkerStatus = "重启失败";
-        }
-        finally
-        {
-            LinkerIsBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private void LinkerOpenWebUi()
-    {
-        if (!LinkerIsRunning) return;
-        _linker.OpenWebUi();
-    }
-
-    /// <summary>
-    /// 打开 Linker 组件目录
-    /// </summary>
-    [RelayCommand]
-    private void LinkerOpenFolder()
-    {
-        try
-        {
-            var dir = LinkerBinaryManager.GetLinkerDir();
-            if (!Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-
-            if (OperatingSystem.IsWindows())
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = dir,
-                    UseShellExecute = true
-                });
-            }
-            else if (OperatingSystem.IsMacOS())
-            {
-                System.Diagnostics.Process.Start("open", dir);
-            }
-            else if (OperatingSystem.IsLinux())
-            {
-                System.Diagnostics.Process.Start("xdg-open", dir);
-            }
-        }
-        catch (Exception ex)
-        {
-            LinkerError = $"打开目录失败：{ex.Message}";
-        }
-    }
-
-    [RelayCommand]
-    private async Task LinkerStopAsync()
-    {
-        try
-        {
-            _linker.Stop();
-        }
-        catch { }
-
-        LinkerIsRunning = false;
-        LinkerStatus = "已停止";
-        LinkerWebUrl = "";
-        await Task.CompletedTask;
-    }
-
-    // ================================================================
-    // 关闭
-    // ================================================================
-
     public void Shutdown()
     {
         if (_disposed) return;
@@ -464,7 +390,5 @@ public partial class MultiplayerViewModel : ObservableObject
 
         _service.StateChanged -= OnTerracottaStateChanged;
         _service.Dispose();
-
-        _linker.Dispose();
     }
 }

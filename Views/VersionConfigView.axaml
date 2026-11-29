@@ -10,6 +10,18 @@
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="RenderTransform" Value="translateX(28px)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity"
+                                      Duration="0:0:0.3"
+                                      Easing="CubicEaseOut"/>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="0:0:0.4"
+                                                   Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
         </Style>
 
         <Style Selector="Button.loaderBtn > Border">
@@ -31,18 +43,21 @@
         </Style>
 
         <Style Selector="Button.startBtn">
-            <Setter Property="Background" Value="{StaticResource BtnGradientBrush}"/>
+            <Setter Property="Background" Value="#1E8FFF"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="22"/>
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="BorderBrush" Value="#5CB0FF"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="Button.startBtn:pointerover">
-            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+            <Setter Property="Background" Value="#3AA0FF"/>
+            <Setter Property="BorderBrush" Value="#7CC0FF"/>
         </Style>
         <Style Selector="Button.startBtn:pressed">
-            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+            <Setter Property="Background" Value="#1A80E6"/>
+            <Setter Property="BorderBrush" Value="#5CB0FF"/>
         </Style>
 
         <Style Selector="ComboBox.versionBox">
@@ -78,16 +93,8 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="24 20 24 12">
-            <Button Classes="backCircleBtn"
-                    Command="{Binding CancelCommand}">
-                <Border Width="20" Height="20"
-                        Background="White">
-                    <Border.OpacityMask>
-                        <ImageBrush Source="avares://NodePulse/Assets/Icons/back.png"
-                                    Stretch="Uniform"/>
-                    </Border.OpacityMask>
-                </Border>
-            </Button>
+            <Button Classes="backIconBtn"
+                    Command="{Binding CancelCommand}"/>
 
             <TextBlock Grid.Column="1"
                        Text="{Binding BaseVersion}"
@@ -103,16 +110,25 @@
                        FontSize="13"
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        Margin="0 0 0 6"/>
-            <TextBox Text="{Binding GameName}"
-                     Height="42"
-                     Background="{DynamicResource SurfaceSecondaryBrush}"
-                     Foreground="{DynamicResource TextPrimaryBrush}"
-                     BorderBrush="{DynamicResource BorderSecondaryBrush}"
-                     BorderThickness="1"
-                     FontSize="14"
-                     Padding="14 0"
-                     CornerRadius="6"
-                     VerticalContentAlignment="Center"/>
+            <Grid ColumnDefinitions="Auto,*">
+                <Image Grid.Column="0"
+                       Source="{Binding PreviewIcon}"
+                       Width="42" Height="42"
+                       Margin="0 0 12 0"
+                       VerticalAlignment="Center"
+                       Stretch="Uniform"/>
+                <TextBox Grid.Column="1"
+                         Text="{Binding GameName}"
+                         Height="42"
+                         Background="{DynamicResource SurfaceSecondaryBrush}"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         BorderBrush="{DynamicResource BorderSecondaryBrush}"
+                         BorderThickness="1"
+                         FontSize="14"
+                         Padding="14 0"
+                         CornerRadius="6"
+                         VerticalContentAlignment="Center"/>
+            </Grid>
 
             <TextBlock Text="{Binding ConflictMessage}"
                        FontSize="12"
@@ -130,7 +146,7 @@
                            Foreground="{DynamicResource TextSecondaryBrush}"
                            Margin="0 0 0 10"/>
 
-                <ItemsControl ItemsSource="{Binding Loaders}">
+                <ItemsControl x:Name="LoaderItems" ItemsSource="{Binding Loaders}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Classes="loaderBtn"
@@ -141,25 +157,13 @@
                                     <Grid ColumnDefinitions="Auto,*,200"
                                           RowDefinitions="Auto,Auto">
 
-                                        <!-- ★ 加载器图标：外框 48×48 + 内层小圆角 + IconSize 缩放 -->
-                                        <Border Grid.Row="0" Grid.Column="0"
-                                                Grid.RowSpan="2"
-                                                Width="48" Height="48"
-                                                Background="{Binding IconBg}"
-                                                CornerRadius="8"
-                                                Margin="0 0 14 0"
-                                                VerticalAlignment="Top"
-                                                ClipToBounds="True">
-                                            <Border Width="{Binding IconSize}"
-                                                    Height="{Binding IconSize}"
-                                                    CornerRadius="6"
-                                                    ClipToBounds="True"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center">
-                                                <Image Source="{Binding IconBitmap}"
-                                                       Stretch="UniformToFill"/>
-                                            </Border>
-                                        </Border>
+                                        <Image Grid.Row="0" Grid.Column="0"
+                                               Grid.RowSpan="2"
+                                               Width="48" Height="48"
+                                               Margin="0 0 14 0"
+                                               VerticalAlignment="Top"
+                                               Source="{Binding IconBitmap}"
+                                               Stretch="UniformToFill"/>
 
                                         <StackPanel Grid.Row="0" Grid.Column="1"
                                                     VerticalAlignment="Center"
@@ -256,29 +260,14 @@
 
         <StackPanel Grid.Row="3"
                     Orientation="Horizontal"
-                    HorizontalAlignment="Center"
-                    Margin="0 16 0 24">
+                    HorizontalAlignment="Right"
+                    Margin="0 16 24 24">
             <Button Classes="startBtn"
                     Command="{Binding StartDownloadCommand}"
-                    Width="200" Height="46">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="10"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center">
-                    <Path Data="M 12,3 L 12,17 M 5,10 L 12,17 L 19,10 M 5,21 L 19,21"
-                          Stroke="White"
-                          StrokeThickness="2"
-                          StrokeLineCap="Round"
-                          Width="18" Height="18"
-                          Stretch="Uniform"
-                          VerticalAlignment="Center"/>
-                    <TextBlock Text="开始下载"
-                               FontSize="15"
-                               FontWeight="SemiBold"
-                               Foreground="White"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
+                    Width="120" Height="46"
+                    Content="安装"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"/>
         </StackPanel>
     </Grid>
 </UserControl>

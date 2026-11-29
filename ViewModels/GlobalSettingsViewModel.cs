@@ -21,6 +21,7 @@ namespace NodePulse.ViewModels
         LaunchMemory,
         Java,
         Theme,
+        Update,
         Help
     }
 
@@ -47,11 +48,8 @@ namespace NodePulse.ViewModels
 
     public class GlobalSettingsViewModel : INotifyPropertyChanged
     {
+        public event Action<string>? NotificationRequested;
         private readonly IDialogService _dialogService;
-
-        // ================================================================
-        // Tab
-        // ================================================================
 
         public ObservableCollection<SettingsTabItem> Tabs { get; } = new();
 
@@ -69,6 +67,7 @@ namespace NodePulse.ViewModels
                 OnPropertyChanged(nameof(IsLaunchMemoryTab));
                 OnPropertyChanged(nameof(IsJavaTab));
                 OnPropertyChanged(nameof(IsThemeTab));
+                OnPropertyChanged(nameof(IsUpdateTab));
                 OnPropertyChanged(nameof(IsHelpTab));
             }
         }
@@ -79,28 +78,14 @@ namespace NodePulse.ViewModels
         public bool IsLaunchMemoryTab => SelectedTab == SettingsTabKind.LaunchMemory;
         public bool IsJavaTab => SelectedTab == SettingsTabKind.Java;
         public bool IsThemeTab => SelectedTab == SettingsTabKind.Theme;
+        public bool IsUpdateTab => SelectedTab == SettingsTabKind.Update;
         public bool IsHelpTab => SelectedTab == SettingsTabKind.Help;
 
         public RelayCommand<SettingsTabItem> SelectTabCommand { get; }
         public RelayCommand<string> OpenUrlCommand { get; }
 
-        // ================================================================
-        // 通用
-        // ================================================================
-
-        private string _mcFolder = "";
-        public string McFolder
-        {
-            get => _mcFolder;
-            set { _mcFolder = value; OnPropertyChanged(); }
-        }
-
         public string LauncherDataDir =>
             Path.Combine(AppContext.BaseDirectory, ".NodePulse");
-
-        // ================================================================
-        // 缓存管理
-        // ================================================================
 
         private string _cacheSizeText = "计算中...";
         public string CacheSizeText
@@ -118,12 +103,24 @@ namespace NodePulse.ViewModels
                 _isCacheBusy = value;
                 OnPropertyChanged();
                 ClearCacheCommand.RaiseCanExecuteChanged();
+                ConfirmClearCacheCommand.RaiseCanExecuteChanged();
             }
         }
 
-        // ================================================================
-        // 下载
-        // ================================================================
+        private bool _isCacheDialogOpen;
+        public bool IsCacheDialogOpen
+        {
+            get => _isCacheDialogOpen;
+            set { _isCacheDialogOpen = value; OnPropertyChanged(); }
+        }
+
+        public string CacheDialogMessage =>
+            "确定要清理所有缓存吗？\n\n" +
+            "将删除：\n" +
+            "· Modrinth 项目 / 版本缓存\n" +
+            "· Java 扫描结果缓存\n" +
+            "· 版本清单缓存\n\n" +
+            "清理后首次加载会稍慢，不影响游戏和实例。";
 
         public ObservableCollection<string> DownloadSources { get; } = new()
         {
@@ -158,10 +155,6 @@ namespace NodePulse.ViewModels
             get => _limitDownloadSpeed;
             set { _limitDownloadSpeed = value; OnPropertyChanged(); }
         }
-
-        // ================================================================
-        // 语言（只剩游戏内语言）
-        // ================================================================
 
         public ObservableCollection<string> GameLanguageOptions { get; } = new()
         {
@@ -225,10 +218,6 @@ namespace NodePulse.ViewModels
                 _ => "简体中文"
             };
         }
-
-        // ================================================================
-        // 启动与内存
-        // ================================================================
 
         private bool _checkFileIntegrity = true;
         public bool CheckFileIntegrity
@@ -332,10 +321,6 @@ namespace NodePulse.ViewModels
             }
         }
 
-        // ================================================================
-        // Java
-        // ================================================================
-
         public ObservableCollection<string> JavaSelectionModes { get; } = new()
         {
             "自动选择",
@@ -375,10 +360,6 @@ namespace NodePulse.ViewModels
             set { _globalJavaPath = value; OnPropertyChanged(); }
         }
 
-        // ================================================================
-        // 主题
-        // ================================================================
-
         private bool _isDarkTheme = true;
 
         public bool IsDarkTheme
@@ -416,16 +397,181 @@ namespace NodePulse.ViewModels
             StatusText = "已切换到浅色模式";
         }
 
-        // ================================================================
-        // 帮助
-        // ================================================================
-
-        public string AppVersion => "NodePulse 1.0.3";
+        public string AppVersion => $"NodePulse v{UpdateService.CurrentVersion}";
         public string AppAuthor => "NodePulse 项目组";
 
-        // ================================================================
-        // 状态
-        // ================================================================
+        public ObservableCollection<string> UpdateSources { get; } = new()
+        {
+            "自动检测",
+            "Gitee（国内推荐）",
+            "GitHub"
+        };
+
+        private string _selectedUpdateSource = "自动检测";
+        public string SelectedUpdateSource
+        {
+            get => _selectedUpdateSource;
+            set
+            {
+                _selectedUpdateSource = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _updateStatusText = "";
+        public string UpdateStatusText
+        {
+            get => _updateStatusText;
+            set { _updateStatusText = value; OnPropertyChanged(); }
+        }
+
+        private bool _isCheckingUpdate;
+        public bool IsCheckingUpdate
+        {
+            get => _isCheckingUpdate;
+            set
+            {
+                _isCheckingUpdate = value;
+                OnPropertyChanged();
+                CheckUpdateCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        private bool _hasUpdate;
+        public bool HasUpdate
+        {
+            get => _hasUpdate;
+            set
+            {
+                _hasUpdate = value;
+                OnPropertyChanged();
+                DownloadUpdateCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        private string _latestVersion = "";
+        public string LatestVersion
+        {
+            get => _latestVersion;
+            set { _latestVersion = value; OnPropertyChanged(); }
+        }
+
+        public AsyncRelayCommand CheckUpdateCommand { get; }
+        public AsyncRelayCommand DownloadUpdateCommand { get; }
+
+        private bool _isDownloading;
+        public bool IsDownloading
+        {
+            get => _isDownloading;
+            set
+            {
+                _isDownloading = value;
+                OnPropertyChanged();
+                DownloadUpdateCommand.RaiseCanExecuteChanged();
+            }
+        }
+
+        private double _downloadProgress;
+        public double DownloadProgress
+        {
+            get => _downloadProgress;
+            set { _downloadProgress = value; OnPropertyChanged(); }
+        }
+
+        private async Task CheckForUpdatesAsync()
+        {
+            if (IsCheckingUpdate) return;
+
+            IsCheckingUpdate = true;
+            UpdateStatusText = "正在检查更新...";
+            HasUpdate = false;
+
+            try
+            {
+                var info = await UpdateService.CheckForUpdatesAsync();
+                if (info != null)
+                {
+                    HasUpdate = true;
+                    LatestVersion = info.Version;
+                    UpdateStatusText = $"发现新版本 v{info.Version}（当前 v{UpdateService.CurrentVersion}）";
+                }
+                else
+                {
+                    UpdateStatusText = $"已是最新版本（v{UpdateService.CurrentVersion}）";
+                }
+            }
+            catch (Exception ex)
+            {
+                UpdateStatusText = $"检查失败：{ex.Message}";
+                HasUpdate = false;
+            }
+            finally
+            {
+                IsCheckingUpdate = false;
+            }
+        }
+
+        private async Task DownloadUpdateAsync()
+        {
+            if (UpdateService.LatestInfo == null) return;
+
+            IsDownloading = true;
+            DownloadProgress = 0;
+
+            try
+            {
+                UpdateService.StageChanged += OnUpdateStageChanged;
+                UpdateService.DownloadProgressChanged += OnDownloadProgressChanged;
+
+                await UpdateService.DownloadAndApplyUpdateAsync(UpdateService.LatestInfo);
+            }
+            catch (Exception ex)
+            {
+                UpdateStatusText = $"下载失败：{ex.Message}";
+            }
+            finally
+            {
+                UpdateService.StageChanged -= OnUpdateStageChanged;
+                UpdateService.DownloadProgressChanged -= OnDownloadProgressChanged;
+                IsDownloading = false;
+            }
+        }
+
+        private void OnUpdateStageChanged(UpdateStage stage, string message)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                UpdateStatusText = message;
+            });
+        }
+
+        private void OnDownloadProgressChanged(double progress)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                DownloadProgress = progress;
+            });
+        }
+
+        private string UpdateSourceToModel()
+        {
+            return SelectedUpdateSource switch
+            {
+                "Gitee（国内推荐）" => "gitee",
+                "GitHub" => "github",
+                _ => "auto"
+            };
+        }
+
+        private static string UpdateSourceToDisplay(string model)
+        {
+            return model switch
+            {
+                "gitee" => "Gitee（国内推荐）",
+                "github" => "GitHub",
+                _ => "自动检测"
+            };
+        }
 
         private string _statusText = "";
         public string StatusText
@@ -446,19 +592,15 @@ namespace NodePulse.ViewModels
             }
         }
 
-        // ================================================================
-        // Commands
-        // ================================================================
-
-        public AsyncRelayCommand BrowseMcFolderCommand { get; }
         public AsyncRelayCommand BrowseJavaCommand { get; }
         public AsyncRelayCommand RefreshJavaListCommand { get; }
         public AsyncRelayCommand SaveCommand { get; }
         public RelayCommand OpenLauncherDirCommand { get; }
         public RelayCommand ClearLogsCommand { get; }
 
-        // ★ 缓存相关
-        public AsyncRelayCommand ClearCacheCommand { get; }
+        public RelayCommand ClearCacheCommand { get; }
+        public AsyncRelayCommand ConfirmClearCacheCommand { get; }
+        public RelayCommand CancelClearCacheCommand { get; }
         public RelayCommand OpenCacheFolderCommand { get; }
         public AsyncRelayCommand RefreshCacheSizeCommand { get; }
 
@@ -466,7 +608,6 @@ namespace NodePulse.ViewModels
         {
             _dialogService = dialogService;
 
-            BrowseMcFolderCommand = new AsyncRelayCommand(BrowseMcFolder);
             BrowseJavaCommand = new AsyncRelayCommand(BrowseJava);
 
             RefreshJavaListCommand = new AsyncRelayCommand(
@@ -482,8 +623,14 @@ namespace NodePulse.ViewModels
             SelectTabCommand = new RelayCommand<SettingsTabItem>(SelectTab);
             OpenUrlCommand = new RelayCommand<string>(OpenUrl);
 
-            // ★ 缓存相关
-            ClearCacheCommand = new AsyncRelayCommand(ClearCacheAsync, () => !IsCacheBusy);
+            CheckUpdateCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => !IsCheckingUpdate);
+            DownloadUpdateCommand = new AsyncRelayCommand(DownloadUpdateAsync, () => HasUpdate && !IsDownloading);
+
+            ClearCacheCommand = new RelayCommand(
+                () => IsCacheDialogOpen = true, () => !IsCacheBusy);
+            ConfirmClearCacheCommand = new AsyncRelayCommand(
+                ClearCacheAsync, () => !IsCacheBusy);
+            CancelClearCacheCommand = new RelayCommand(() => IsCacheDialogOpen = false);
             OpenCacheFolderCommand = new RelayCommand(OpenCacheFolder);
             RefreshCacheSizeCommand = new AsyncRelayCommand(RefreshCacheSizeAsync);
 
@@ -498,6 +645,27 @@ namespace NodePulse.ViewModels
                     .GetExecutingAssembly().GetName().Name ?? "NodePulse";
 
                 var uri = new Uri($"avares://{assemblyName}/Assets/Icons/Settings/{fileName}");
+
+                if (!Avalonia.Platform.AssetLoader.Exists(uri))
+                    return null;
+
+                using var stream = Avalonia.Platform.AssetLoader.Open(uri);
+                return new Avalonia.Media.Imaging.Bitmap(stream);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static Avalonia.Media.Imaging.Bitmap? LoadEmojiIcon(string fileName)
+        {
+            try
+            {
+                var assemblyName = System.Reflection.Assembly
+                    .GetExecutingAssembly().GetName().Name ?? "NodePulse";
+
+                var uri = new Uri($"avares://{assemblyName}/Assets/Icons/Emoji/{fileName}");
 
                 if (!Avalonia.Platform.AssetLoader.Exists(uri))
                     return null;
@@ -552,6 +720,12 @@ namespace NodePulse.ViewModels
             });
             Tabs.Add(new SettingsTabItem
             {
+                Kind = SettingsTabKind.Update,
+                DisplayName = "更新",
+                IconBitmap = LoadSettingsIcon("update.png")
+            });
+            Tabs.Add(new SettingsTabItem
+            {
                 Kind = SettingsTabKind.Help,
                 DisplayName = "帮助与反馈",
                 IconBitmap = LoadSettingsIcon("help.png")
@@ -567,7 +741,6 @@ namespace NodePulse.ViewModels
             if (tab.Kind == SettingsTabKind.Java && JavaList.Count == 0)
                 _ = RefreshJavaList(forceRefresh: false);
 
-            // ★ 切到通用页时刷新缓存大小
             if (tab.Kind == SettingsTabKind.General)
                 _ = RefreshCacheSizeAsync();
         }
@@ -590,13 +763,8 @@ namespace NodePulse.ViewModels
             }
         }
 
-        // ================================================================
-        // 载入 / 保存
-        // ================================================================
-
         public void LoadCurrent()
         {
-            McFolder = VersionScanner.MinecraftFolder;
             var g = GlobalSettings.Load();
 
             GlobalJavaPath = g.JavaPath;
@@ -615,7 +783,6 @@ namespace NodePulse.ViewModels
             };
             LimitDownloadSpeed = g.LimitDownloadSpeedMB < 0 ? 0 : g.LimitDownloadSpeedMB;
 
-            // 游戏内语言
             SelectedGameLanguage = CodeToDisplay(
                 string.IsNullOrEmpty(g.GameLanguage) ? "zh_CN" : g.GameLanguage);
 
@@ -629,7 +796,8 @@ namespace NodePulse.ViewModels
             OnPropertyChanged(nameof(IsDarkTheme));
             OnPropertyChanged(nameof(IsLightTheme));
 
-            // ★ 初始化时算一次缓存大小
+            SelectedUpdateSource = UpdateSourceToDisplay(g.UpdateSource);
+
             _ = RefreshCacheSizeAsync();
 
             StatusText = "";
@@ -651,10 +819,8 @@ namespace NodePulse.ViewModels
                 g.MinMemoryMB = MinMemory > 0 ? MinMemory : 512;
 
                 g.UseMirror = UseMirror;
-                g.MinecraftFolder = McFolder?.Trim() ?? "";
                 g.Theme = ThemeManager.CurrentTheme;
 
-                // 游戏内语言
                 g.GameLanguage = DisplayToCode(SelectedGameLanguage);
 
                 g.DownloadThreadCount = DownloadThreadCount switch
@@ -672,15 +838,11 @@ namespace NodePulse.ViewModels
                 g.FullscreenLaunch = FullscreenLaunch;
                 g.AutoJoinServer = AutoJoinServer?.Trim() ?? "";
 
+                g.UpdateSource = UpdateSourceToModel();
+
                 await Task.Run(() =>
                 {
                     g.Save();
-                    VersionDownloader.UseMirror = g.UseMirror;
-                    if (!string.IsNullOrEmpty(g.MinecraftFolder))
-                    {
-                        Directory.CreateDirectory(g.MinecraftFolder);
-                        VersionScanner.MinecraftFolder = g.MinecraftFolder;
-                    }
                 });
 
                 StatusText = $"已保存（下载线程数：{g.DownloadThreadCount}）";
@@ -695,10 +857,6 @@ namespace NodePulse.ViewModels
                 IsLoading = false;
             }
         }
-
-        // ================================================================
-        // Java 相关
-        // ================================================================
 
         private async Task RefreshJavaList(bool forceRefresh)
         {
@@ -730,13 +888,6 @@ namespace NodePulse.ViewModels
             {
                 StatusText = $"扫描失败：{ex.Message}";
             }
-        }
-
-        private async Task BrowseMcFolder()
-        {
-            var folder = await _dialogService.PickFolderAsync("选择 .minecraft 文件夹");
-            if (!string.IsNullOrEmpty(folder))
-                McFolder = folder;
         }
 
         private async Task BrowseJava()
@@ -822,10 +973,6 @@ namespace NodePulse.ViewModels
             }
         }
 
-        // ================================================================
-        // ★ 缓存相关
-        // ================================================================
-
         private async Task RefreshCacheSizeAsync()
         {
             try
@@ -843,32 +990,22 @@ namespace NodePulse.ViewModels
         {
             if (IsCacheBusy) return;
 
-            var confirm = await _dialogService.ShowConfirmAsync(
-                "清理缓存",
-                "确定要清理所有缓存吗？\n\n" +
-                "将删除：\n" +
-                "· Modrinth 项目 / 版本缓存\n" +
-                "· Java 扫描结果缓存\n" +
-                "· 版本清单缓存\n\n" +
-                "清理后首次加载会稍慢，不影响游戏和实例。");
-            if (!confirm) return;
-
+            IsCacheDialogOpen = false;
             IsCacheBusy = true;
-            StatusText = "正在清理缓存...";
+            StatusText = "";
 
             try
             {
                 await Task.Run(() => CacheManager.ClearAll());
 
-                // Java 缓存单独存一份，也一并清掉
                 await Task.Run(() => JavaInfo.ClearCache());
 
                 await RefreshCacheSizeAsync();
-                StatusText = "✅ 缓存已清理";
+                NotificationRequested?.Invoke("缓存已清理");
             }
             catch (Exception ex)
             {
-                StatusText = $"清理失败：{ex.Message}";
+                NotificationRequested?.Invoke($"清理失败：{ex.Message}");
             }
             finally
             {
@@ -889,10 +1026,6 @@ namespace NodePulse.ViewModels
                 StatusText = $"打开目录失败：{ex.Message}";
             }
         }
-
-        // ================================================================
-        // 工具
-        // ================================================================
 
         private static void OpenFolderInExplorer(string path)
         {
@@ -917,10 +1050,6 @@ namespace NodePulse.ViewModels
                 return (bytes / 1024.0 / 1024).ToString("F1") + " MB";
             return (bytes / 1024.0 / 1024 / 1024).ToString("F2") + " GB";
         }
-
-        // ================================================================
-        // INotifyPropertyChanged
-        // ================================================================
 
         public event PropertyChangedEventHandler? PropertyChanged;
 

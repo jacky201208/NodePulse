@@ -10,14 +10,6 @@ using System.Threading.Tasks;
 
 namespace NodePulse.Services.Multiplayer
 {
-    /// <summary>
-    /// 陶瓦联机服务：管理 terracotta 进程 + 调用 HTTP API。
-    /// 
-    /// 启动方式：terracotta.exe（不传 hmcl 参数，走 server/主控台模式）
-    ///   - 稳定运行，HTTP 控制端口从 stdout 的 Rocket has launched from http://127.0.0.1:&lt;port&gt; 解析
-    /// 
-    /// 关闭方式：/state/ide → /panic?peaceful=true → 等待进程退出 → Kill
-    /// </summary>
     public sealed class TerracottaService : IDisposable
     {
         private Process? _process;
@@ -26,12 +18,10 @@ namespace NodePulse.Services.Multiplayer
         private bool _disposed;
         private string? _handoffPath;
 
-        // 捕获进程输出，用于失败时给出可诊断的报错
         private readonly StringBuilder _capturedOut = new();
         private readonly StringBuilder _capturedErr = new();
         private int? _exitCode;
 
-        // 从 stdout 解析出的 HTTP 控制端口
         private TaskCompletionSource<int>? _portTcs;
         private bool _portParsed;
 
@@ -47,10 +37,6 @@ namespace NodePulse.Services.Multiplayer
 
         private CancellationTokenSource? _pollCts;
 
-        // ================================================================
-        // 启动
-        // ================================================================
-
         public async Task StartAsync(CancellationToken ct = default)
         {
             if (IsRunning) return;
@@ -65,7 +51,6 @@ namespace NodePulse.Services.Multiplayer
             if (string.IsNullOrEmpty(exePath))
                 throw new Exception("当前平台不支持陶瓦联机（安卓端请走 FFI 实现）");
 
-            // ★ 生成 & 预创建 handoff 文件（必须存在，否则 terracotta 会当未知参数直接退出）
             _handoffPath = Path.Combine(
                 Path.GetTempPath(),
                 $"nodepulse-terracotta-{Guid.NewGuid():N}.json");
@@ -81,15 +66,10 @@ namespace NodePulse.Services.Multiplayer
                 RedirectStandardError = true
             };
 
-            // ★ 关键：HMCL 兼容模式（不弹浏览器、稳定运行、把 HTTP 端口写进 handoff 文件）。
-            //   - Windows 二进制用 --hmcl2
-            //   - Linux 二进制用 --hmcl
-            //   所需参数由各平台刻定的二进制决定，二者行为一致。
             string hmclFlag = OperatingSystem.IsWindows() ? "--hmcl2" : "--hmcl";
             psi.ArgumentList.Add(hmclFlag);
             psi.ArgumentList.Add(_handoffPath);
 
-            // 双保险：环境变量设置（这里无害）
             try
             {
                 psi.EnvironmentVariables["BROWSER"] = "none";
@@ -125,7 +105,6 @@ namespace NodePulse.Services.Multiplayer
             _process.BeginOutputReadLine();
             _process.BeginErrorReadLine();
 
-            // ★ 等待 handoff 文件或 stdout 解析出端口
             try
             {
                 _port = await WaitForHandoffAsync(_process, _handoffPath, ct);
@@ -142,7 +121,6 @@ namespace NodePulse.Services.Multiplayer
                 Timeout = RequestTimeout
             };
 
-            // ★ 校验 /meta
             var meta = await GetMetaAsync(ct);
             if (meta != null)
             {
@@ -162,13 +140,9 @@ namespace NodePulse.Services.Multiplayer
             _ = PollStateLoopAsync(_pollCts.Token);
         }
 
-        // 等待 terracotta 上报 HTTP 控制端口。
-        // 主信号：terracotta 会把端口写进 handoff 文件（{"port": xxxx}）
-        // 辅信号：stdout 的 Rocket has launched from http://127.0.0.1:xxxx 或 secondary mode, port=xxxx
         private async Task<int> WaitForHandoffAsync(
             Process process, string handoffPath, CancellationToken ct)
         {
-            // 后台轮询 handoff 文件，一旦读到有效端口就完成 _portTcs
 #pragma warning disable CS4014
             _ = PollHandoffFileAsync(handoffPath);
 #pragma warning restore CS4014
@@ -180,7 +154,6 @@ namespace NodePulse.Services.Multiplayer
             }
             catch (TimeoutException)
             {
-                // 未在超时时间内解析到端口。区分"进程已退出"与"仍在运行"
                 if (process.HasExited)
                 {
                     int code = process.ExitCode;
@@ -211,10 +184,6 @@ namespace NodePulse.Services.Multiplayer
             }
         }
 
-        /// <summary>
-        /// 轮询 handoff 文件，读到有效端口后交给 _portTcs（主信号）。
-        /// 完成一次即终止；若磁盘上从未写入端口，则由 stdout 辅信号兜底。
-        /// </summary>
         private async Task PollHandoffFileAsync(string handoffPath)
         {
             try
@@ -235,26 +204,20 @@ namespace NodePulse.Services.Multiplayer
                             return;
                         }
                     }
-                    catch (IOException) { }      // 写入中，重试
-                    catch (System.Text.Json.JsonException) { } // 未写完，重试
+                    catch (IOException) { }
+                    catch (System.Text.Json.JsonException) { }
 
                     await Task.Delay(80);
                 }
             }
-            catch { /* 已取消或出错，静默 */ }
+            catch {  }
         }
 
-        /// <summary>
-        /// 从 stdout 行解析 terracotta 的 HTTP 控制端口。
-        /// server 模式：http://127.0.0.1:xxxx
-        /// 兼容 hmcl 伴生模式：Running in secondary mode, port=xxxx
-        /// </summary>
         private void TryParsePort(string line)
         {
             if (_portParsed || _portTcs == null || string.IsNullOrWhiteSpace(line))
                 return;
 
-            // server 模式标准输出：Rocket has launched from http://127.0.0.1:<port>
             var url = System.Text.RegularExpressions.Regex.Match(
                 line, @"http://127\.0\.0\.1:(\d+)");
             if (url.Success)
@@ -267,7 +230,6 @@ namespace NodePulse.Services.Multiplayer
                 return;
             }
 
-            // 兼容 hmcl 伴生模式：Running in secondary mode, port=xxxx
             if (line.IndexOf("secondary mode", StringComparison.OrdinalIgnoreCase) < 0)
                 return;
 
@@ -286,27 +248,20 @@ namespace NodePulse.Services.Multiplayer
             }
         }
 
-        // ================================================================
-        // 停止（优雅关闭）
-        // ================================================================
-
         public void Stop()
         {
             _pollCts?.Cancel();
 
-            // 1. 尝试优雅关闭
             if (_process != null && !_process.HasExited && _http != null)
             {
                 try
                 {
-                    // /state/ide：回到等待状态
                     _http.GetStringAsync("state/ide").Wait(TimeSpan.FromSeconds(2));
                 }
                 catch { }
 
                 try
                 {
-                    // /panic?peaceful=true：请求优雅退出
                     _http.GetStringAsync("panic?peaceful=true").Wait(TimeSpan.FromSeconds(2));
                 }
                 catch { }
@@ -318,7 +273,6 @@ namespace NodePulse.Services.Multiplayer
                 catch { }
             }
 
-            // 2. 兜底 Kill
             try
             {
                 if (_process != null && !_process.HasExited)
@@ -345,10 +299,6 @@ namespace NodePulse.Services.Multiplayer
             catch { }
             _handoffPath = null;
         }
-
-        // ================================================================
-        // API 调用
-        // ================================================================
 
         public async Task<TerracottaMeta?> GetMetaAsync(CancellationToken ct = default)
         {
@@ -386,10 +336,6 @@ namespace NodePulse.Services.Multiplayer
             await _http!.GetStringAsync("state/ide", ct);
         }
 
-        /// <summary>
-        /// 房主开始扫描/创建房间。
-        /// ★ 只传 player，不传 room —— 房间码由 terracotta 生成。
-        /// </summary>
         public async Task SetScanningAsync(
             string? player = null,
             CancellationToken ct = default)
@@ -402,9 +348,6 @@ namespace NodePulse.Services.Multiplayer
             await _http!.GetStringAsync(url, ct);
         }
 
-        /// <summary>
-        /// 房客加入房间。
-        /// </summary>
         public async Task SetGuestingAsync(
             string room,
             string? player = null,
@@ -417,10 +360,6 @@ namespace NodePulse.Services.Multiplayer
 
             await _http!.GetStringAsync(url, ct);
         }
-
-        // ================================================================
-        // 状态轮询
-        // ================================================================
 
         private async Task PollStateLoopAsync(CancellationToken ct)
         {

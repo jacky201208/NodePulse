@@ -3,9 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace NodePulse.Services.Multiplayer
 {
-    /// <summary>
-    /// /state 返回的 JSON 模型。
-    /// </summary>
     public class TerracottaState
     {
         [JsonPropertyName("state")]
@@ -33,9 +30,6 @@ namespace NodePulse.Services.Multiplayer
         public string Kind { get; set; } = "";
     }
 
-    /// <summary>
-    /// /meta 返回的 JSON 模型。
-    /// </summary>
     public class TerracottaMeta
     {
         [JsonPropertyName("version")]
@@ -48,9 +42,6 @@ namespace NodePulse.Services.Multiplayer
         public string TargetArch { get; set; } = "";
     }
 
-    /// <summary>
-    /// --hmcl2 启动后写入的 handoff JSON。
-    /// </summary>
     public class TerracottaHandoff
     {
         [JsonPropertyName("port")]

@@ -16,14 +16,12 @@ namespace NodePulse.Services
     {
         private const string BaseUrl = "https://api.modrinth.com/v2";
 
-        // ============ 缓存类别（仅保留项目/版本 JSON 缓存） ============
         private const string ProjectCacheCategory = "modrinth-projects";
         private const string VersionCacheCategory = "modrinth-versions";
 
         private static readonly TimeSpan ProjectCacheTtl = TimeSpan.FromHours(1);
         private static readonly TimeSpan VersionCacheTtl = TimeSpan.FromHours(1);
 
-        /// <summary>图标缩略图尺寸</summary>
         private const int IconThumbnailSize = 64;
 
         private static readonly HttpClient _http = new()
@@ -36,10 +34,6 @@ namespace NodePulse.Services
             _http.DefaultRequestHeaders.UserAgent.ParseAdd(
                 "NodePulse/1.0 (https://github.com/nodepulse)");
         }
-
-        // ================================================================
-        // 搜索
-        // ================================================================
 
         public static async Task<ModrinthSearchResponse?> SearchModsAsync(
             string query,
@@ -77,10 +71,6 @@ namespace NodePulse.Services
                 return null;
             }
         }
-
-        // ================================================================
-        // 项目详情：带缓存
-        // ================================================================
 
         public static async Task<ModrinthProject?> GetProjectAsync(
             string projectId,
@@ -123,10 +113,6 @@ namespace NodePulse.Services
                 return null;
             }
         }
-
-        // ================================================================
-        // 版本列表：带缓存
-        // ================================================================
 
         public static async Task<List<ModrinthVersion>> GetVersionsAsync(
             string projectId,
@@ -185,10 +171,6 @@ namespace NodePulse.Services
             }
         }
 
-        // ================================================================
-        // ★ 图标：只走网络 + 请求 64×64 缩略图，不写缓存、不读缓存
-        // ================================================================
-
         public static async Task<Bitmap?> LoadIconAsync(
             string? url,
             CancellationToken ct = default)
@@ -215,9 +197,6 @@ namespace NodePulse.Services
             }
         }
 
-        /// <summary>
-        /// 把 Modrinth 图床 URL 转成指定尺寸的缩略图 URL。
-        /// </summary>
         private static string BuildThumbnailUrl(string original, int size)
         {
             if (string.IsNullOrEmpty(original)) return original;
@@ -231,10 +210,6 @@ namespace NodePulse.Services
             var sep = original.Contains('?') ? '&' : '?';
             return $"{original}{sep}width={size}&height={size}";
         }
-
-        // ================================================================
-        // 下载
-        // ================================================================
 
         public static async Task<string> DownloadFileAsync(
             ModrinthFile file,

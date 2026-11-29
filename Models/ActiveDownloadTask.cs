@@ -4,7 +4,7 @@ namespace NodePulse.Models
 {
     public partial class ActiveDownloadTask : ObservableObject
     {
-        public string Key { get; set; } = "";      // 唯一标识（用 target 路径）
+        public string Key { get; set; } = "";
         public string FileName { get; set; } = "";
         public string Url { get; set; } = "";
 

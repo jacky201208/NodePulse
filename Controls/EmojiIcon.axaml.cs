@@ -9,11 +9,6 @@ using NodePulse.Services;
 
 namespace NodePulse.Controls
 {
-    /// <summary>
-    /// Emoji / 图标显示控件：
-    ///   浅色模式 → 显示原图
-    ///   深色模式 → 用原图 alpha 通道渲染成白色剪影
-    /// </summary>
     public partial class EmojiIcon : UserControl
     {
         public static readonly StyledProperty<string?> IconSourceProperty =
@@ -109,10 +104,8 @@ namespace NodePulse.Controls
                 return;
             }
 
-            // 浅色模式：直接显示原图
             PART_Light.Source = _bitmap;
 
-            // 深色模式：用原图当 alpha 遮罩，填充白色
             PART_Dark.OpacityMask = new ImageBrush(_bitmap)
             {
                 Stretch = Stretch.Uniform

@@ -3,15 +3,52 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:NodePulse.Controls"
              x:Name="LaunchViewControl">
+    <UserControl.Resources>
+        <ControlTheme x:Key="AvatarButtonTheme" TargetType="Button">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Background="Transparent"
+                                      BorderThickness="0"
+                                      CornerRadius="20"
+                                      ClipToBounds="False"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="Border.glassCard">
             <Setter Property="Background" Value="{DynamicResource SurfacePrimaryBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderPrimaryBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18"/>
+                    <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18"/>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+                </Transitions>
+            </Setter>
+            <Setter Property="RenderTransform" Value="translateY(0px)"/>
+        </Style>
+        <Style Selector="Border.glassCard:pointerover">
+            <Setter Property="BoxShadow" Value="0 4 16 0 #18000000"/>
+            <Setter Property="RenderTransform" Value="translateY(-2px)"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
 
-        <!-- 启动主按钮 -->
         <Style Selector="Border.launchMainWrap">
             <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="BoxShadow" Value="0 6 18 0 #404A90E2"/>
@@ -28,7 +65,7 @@
             <Setter Property="RenderTransform" Value="translateY(-2px)"/>
         </Style>
         <Style Selector="Border.launchMainWrap:pressed">
-            <Setter Property="RenderTransform" Value="translateY(0px)"/>
+            <Setter Property="RenderTransform" Value="translateY(0px) scale(0.97)"/>
         </Style>
 
         <Style Selector="Button.launchMainBtn">
@@ -60,8 +97,10 @@
             <Setter Property="Opacity" Value="0.45"/>
             <Setter Property="Cursor" Value="Arrow"/>
         </Style>
+        <Style Selector="Button.launchMainBtn:pressed">
+            <Setter Property="RenderTransform" Value="scale(1)"/>
+        </Style>
 
-        <!-- 卡片操作按钮 -->
         <Style Selector="Button.cardBtn">
             <Setter Property="Height" Value="48"/>
             <Setter Property="CornerRadius" Value="10"/>
@@ -90,12 +129,15 @@
             <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
         </Style>
 
-        <Style Selector="Border.versionIconBox">
-            <Setter Property="Width" Value="56"/>
-            <Setter Property="Height" Value="56"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Background" Value="{DynamicResource InstanceIconBoxBrush}"/>
-            <Setter Property="ClipToBounds" Value="True"/>
+        <Style Selector="Border.avatarCard">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.2"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.avatarCard:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
 
         <Style Selector="Border.pickerCard">
@@ -146,40 +188,62 @@
             </Setter>
         </Style>
 
-        <Style Selector="Button.backBtn">
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="Padding" Value="14 0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+        <Style Selector="Button.avatarBtn">
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="Background" Value="{StaticResource BtnGradientBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="RenderTransform" Value="scale(1)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
         </Style>
-        <Style Selector="Button.backBtn:pointerover">
-            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+        <Style Selector="Button.avatarBtn:pointerover">
+            <Setter Property="RenderTransform" Value="scale(1.04)"/>
+        </Style>
+        <Style Selector="Button.avatarBtn:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.97)"/>
         </Style>
 
-        <Style Selector="Button.accountSwitchBtn">
-            <Setter Property="Height" Value="26"/>
-            <Setter Property="Padding" Value="12 0"/>
-            <Setter Property="CornerRadius" Value="8"/>
+        <Style Selector="Button.dialogGhost">
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="18 0"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="Background" Value="{StaticResource BtnGradientBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.accountSwitchBtn:pointerover">
-            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+        <Style Selector="Button.dialogGhost:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.dialogPrimary">
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="18 0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.dialogPrimary:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
         </Style>
     </UserControl.Styles>
 
     <Panel>
 
-        <!-- ========== 主启动界面 ========== -->
         <Grid IsVisible="{Binding !IsPickingInstance}"
               Background="{DynamicResource OverlayBackgroundBrush}"
               ClipToBounds="True">
@@ -205,12 +269,10 @@
                             Spacing="20"
                             Margin="40 32">
 
-                    <!-- ★ 顶部：标题 + 头像居中 -->
                     <StackPanel HorizontalAlignment="Center"
                                 Spacing="14"
                                 Margin="0 0 0 8">
 
-                        <!-- 标题：火箭 + 启动 Minecraft -->
                         <StackPanel Orientation="Horizontal"
                                     Spacing="12"
                                     HorizontalAlignment="Center">
@@ -224,89 +286,64 @@
                                        Foreground="{DynamicResource TextPrimaryBrush}"/>
                         </StackPanel>
 
-                        <!-- ★ 圆形头像居中 -->
-                        <!-- ★ 方形头像居中 -->
-                        <Border Width="96" Height="96"
-                                CornerRadius="20"
-                                HorizontalAlignment="Center"
-                                BoxShadow="0 10 28 0 #40000000"
-                                ClipToBounds="True">
-                            <Panel>
-                                <!-- 渐变背景（首字母兜底） -->
-                                <Border>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                                            <GradientStop Color="#4A90E2" Offset="0"/>
-                                            <GradientStop Color="#22D3EE" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                </Border>
+                        <Button Classes="avatarBtn"
+                                Theme="{StaticResource AvatarButtonTheme}"
+                                Command="{Binding OpenAccountPickerCommand}">
+                            <Border Width="96" Height="96"
+                                    CornerRadius="20"
+                                    BorderThickness="2"
+                                    BorderBrush="Transparent"
+                                    Classes="avatarCard">
+                                <Panel>
+                                    <Rectangle Width="92" Height="92"
+                                               RadiusX="18" RadiusY="18"
+                                               Fill="{Binding AccountAvatarBrush}"
+                                               IsVisible="{Binding HasAccountAvatar}"/>
 
-                                <!-- 首字母 -->
-                                <TextBlock Text="{Binding AccountAvatarInitial}"
-                                           FontSize="44"
-                                           FontWeight="Bold"
-                                           Foreground="White"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           IsVisible="{Binding HasNoAccountAvatar}"/>
+                                    <Rectangle Width="92" Height="92"
+                                               RadiusX="18" RadiusY="18"
+                                               IsVisible="{Binding HasNoAccountAvatar}">
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                                <GradientStop Color="#4A90E2" Offset="0"/>
+                                                <GradientStop Color="#22D3EE" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
 
-                                <!-- 真实头像 -->
-                                <Image Source="{Binding AccountAvatarBitmap}"
-                                       Stretch="UniformToFill"
-                                       IsVisible="{Binding HasAccountAvatar}"
-                                       RenderOptions.BitmapInterpolationMode="None"/>
-                            </Panel>
-                        </Border>
+                                    <TextBlock Text="{Binding AccountAvatarInitial}"
+                                               FontSize="44"
+                                               FontWeight="Bold"
+                                               Foreground="White"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding HasNoAccountAvatar}"/>
+                                </Panel>
+                            </Border>
+                        </Button>
 
-                        <!-- 副标题 -->
-                        <TextBlock Text="选择游戏版本，即刻开始你的世界"
-                                   FontSize="13"
+                        <TextBlock Text="{Binding CurrentAccountName}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
                                    HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                   TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="280"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
                     </StackPanel>
 
-                    <!-- 账户卡片（一键切换） -->
-                    <Border Classes="glassCard" Padding="16 14">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="当前账户"
-                                           FontSize="11"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock Text="{Binding CurrentAccountText}"
-                                           FontSize="15"
-                                           FontWeight="SemiBold"
-                                           TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            </StackPanel>
-                            <Button Grid.Column="1"
-                                    Classes="accountSwitchBtn"
-                                    VerticalAlignment="Center"
-                                    Command="{Binding OpenAccountPickerCommand}">
-                                <TextBlock Text="切换"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"/>
-                            </Button>
-                        </Grid>
-                    </Border>
-
-                    <!-- 版本卡片 -->
                     <Border Classes="glassCard" Padding="20 18">
                         <StackPanel Spacing="16">
 
-                            <!-- 当前选中版本预览 -->
                             <Grid ColumnDefinitions="Auto,*"
                                   IsVisible="{Binding HasSelectedVersion}">
-                                <Border Grid.Column="0"
-                                        Classes="versionIconBox"
-                                        Margin="0 0 14 0">
-                                    <Image Source="{Binding SelectedVersionIcon}"
-                                           Width="44" Height="44"
-                                           Stretch="Uniform"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"/>
-                                </Border>
+                                <Image Grid.Column="0"
+                                       Width="44" Height="44"
+                                       Stretch="Uniform"
+                                       Margin="0 0 14 0"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Source="{Binding SelectedVersionIcon}"/>
 
                                 <StackPanel Grid.Column="1"
                                             VerticalAlignment="Center"
@@ -326,7 +363,6 @@
                                     Background="{DynamicResource BorderSubtleBrush}"
                                     IsVisible="{Binding HasSelectedVersion}"/>
 
-                            <!-- 两个按钮撑满整个卡片宽度 -->
                             <Grid ColumnDefinitions="*,12,*">
                                 <Button Grid.Column="0"
                                         Classes="cardBtn"
@@ -370,10 +406,9 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 启动按钮 -->
-                    <Border Classes="launchMainWrap"
+                    <Border x:Name="LaunchBtnWrap" Classes="launchMainWrap"
                             Margin="0 4 0 0">
-                        <Button Classes="launchMainBtn"
+                        <Button x:Name="LaunchMainBtn" Classes="launchMainBtn"
                                 Command="{Binding LaunchCommand}">
                             <StackPanel Orientation="Horizontal"
                                         Spacing="12"
@@ -391,7 +426,6 @@
                         </Button>
                     </Border>
 
-                    <!-- 状态文字 -->
                     <TextBlock Text="{Binding StatusText}"
                                FontSize="12"
                                HorizontalAlignment="Center"
@@ -399,9 +433,8 @@
                                TextWrapping="Wrap"
                                MaxWidth="440"
                                Foreground="{DynamicResource TextMutedBrush}"
-                               IsVisible="{Binding !IsLoading}"/>
+                               IsVisible="{Binding HasStatusText}"/>
 
-                    <!-- 进度卡片 -->
                     <Border Classes="glassCard"
                             Padding="20 18"
                             IsVisible="{Binding IsLoading}">
@@ -439,7 +472,6 @@
             </ScrollViewer>
         </Grid>
 
-        <!-- ========== 实例选择界面 ========== -->
         <Grid IsVisible="{Binding IsPickingInstance}"
               Background="{DynamicResource OverlayBackgroundBrush}"
               ClipToBounds="True">
@@ -450,17 +482,9 @@
                       ColumnDefinitions="Auto,*"
                       Margin="0 0 0 18">
                     <Button Grid.Column="0"
-                            Classes="backBtn"
+                            Classes="backIconBtn"
                             Command="{Binding CloseInstancePickerCommand}"
-                            VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"
-                                      Width="14" Height="14"
-                                      Foreground="{DynamicResource TextPrimaryBrush}"
-                                      VerticalAlignment="Center"/>
-                            <TextBlock Text="返回" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
+                            VerticalAlignment="Center"/>
 
                     <StackPanel Grid.Column="1"
                                 Spacing="4"
@@ -485,23 +509,12 @@
                                 <DataTemplate>
                                     <Border Classes="pickerCard">
                                         <Grid ColumnDefinitions="Auto,*,Auto">
-                                            <Border Grid.Column="0"
+                                            <Image Grid.Column="0"
                                                     Width="48" Height="48"
-                                                    CornerRadius="10"
-                                                    Background="{DynamicResource InstanceIconBoxBrush}"
                                                     Margin="0 0 14 0"
                                                     VerticalAlignment="Center"
-                                                    ClipToBounds="True">
-                                                <Border Width="{Binding IconSize}"
-                                                        Height="{Binding IconSize}"
-                                                        CornerRadius="6"
-                                                        ClipToBounds="True"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center">
-                                                    <Image Source="{Binding IconBitmap}"
-                                                           Stretch="UniformToFill"/>
-                                                </Border>
-                                            </Border>
+                                                    Source="{Binding IconBitmap}"
+                                                    Stretch="UniformToFill"/>
 
                                             <StackPanel Grid.Column="1"
                                                         VerticalAlignment="Center"
@@ -580,7 +593,6 @@
             </Grid>
         </Grid>
 
-        <!-- ========== 账号切换覆盖层 ========== -->
         <Border IsVisible="{Binding IsAccountPickerOpen}"
                 Background="#88000000"
                 ZIndex="100"
@@ -596,7 +608,6 @@
                     BorderThickness="1">
                 <Grid RowDefinitions="Auto,Auto,*,Auto">
 
-                    <!-- 标题栏 -->
                     <Grid ColumnDefinitions="*,Auto" Margin="0 0 0 16">
                         <TextBlock Text="切换账号"
                                    FontSize="20"
@@ -611,14 +622,12 @@
                                 Foreground="{DynamicResource TextPrimaryBrush}"/>
                     </Grid>
 
-                    <!-- 当前账户提示 -->
                     <TextBlock Grid.Row="1"
                                Text="{Binding CurrentAccountText, StringFormat='当前使用：{0}'}"
                                FontSize="12"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                Margin="0 0 0 14"/>
 
-                    <!-- 账号卡片网格 -->
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding PagedPickerAccounts}">
                             <ItemsControl.ItemsPanel>
@@ -635,7 +644,7 @@
                                             BorderThickness="1"
                                             Padding="16 14">
                                         <StackPanel Spacing="8">
-                                            <!-- 头像 -->
+
                                             <Border Width="48" Height="48"
                                                     CornerRadius="8"
                                                     HorizontalAlignment="Center"
@@ -661,7 +670,6 @@
                                                 </Panel>
                                             </Border>
 
-                                            <!-- 用户名 -->
                                             <TextBlock Text="{Binding Username}"
                                                        FontSize="14"
                                                        FontWeight="SemiBold"
@@ -669,13 +677,11 @@
                                                        HorizontalAlignment="Center"
                                                        Foreground="{DynamicResource TextPrimaryBrush}"/>
 
-                                            <!-- 类型标签 -->
                                             <TextBlock Text="{Binding TypeLabel}"
                                                        FontSize="11"
                                                        HorizontalAlignment="Center"
                                                        Foreground="{DynamicResource TextSecondaryBrush}"/>
 
-                                            <!-- 使用 / 使用中 按钮 -->
                                             <Button Command="{Binding $parent[UserControl].DataContext.SwitchAccountCommand}"
                                                     CommandParameter="{Binding}"
                                                     IsEnabled="{Binding !IsCurrent}"
@@ -704,7 +710,6 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <!-- 翻页 -->
                     <Grid Grid.Row="3"
                           ColumnDefinitions="*,Auto,Auto,*"
                           Margin="0 14 0 0">
@@ -737,5 +742,43 @@
             </Border>
         </Border>
 
+        <Border IsVisible="{Binding IsLaunchErrorOpen}"
+                Background="#66000000"
+                PointerPressed="OnLaunchErrorBackdropPressed">
+            <Border Width="460"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource SurfacePrimaryBrush}"
+                    CornerRadius="16" Padding="26 22"
+                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                    BorderThickness="1"
+                    BoxShadow="0 8 32 0 #40000000">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="{Binding LaunchErrorTitle}"
+                               FontSize="22" FontWeight="Bold"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+
+                    <TextBlock Text="{Binding LaunchErrorMessage}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               MaxHeight="240"
+                               LineHeight="21"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                    <TextBlock Text="可导出错误日志查看失败原因"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextMutedBrush}"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10"
+                                HorizontalAlignment="Right" Margin="0 4 0 0">
+                        <Button Classes="dialogGhost" Content="导出错误日志"
+                                Command="{Binding ExportLaunchErrorLogCommand}"/>
+                        <Button Classes="dialogPrimary" Content="确定"
+                                Command="{Binding CloseLaunchErrorCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
     </Panel>
 </UserControl>

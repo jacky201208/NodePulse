@@ -24,10 +24,6 @@ namespace NodePulse.Services
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("NodePulse/1.0");
         }
 
-        // ================================================================
-        // Fabric Loader
-        // ================================================================
-
         public static async Task<List<string>> GetFabricLoaderVersionsAsync(string mcVersion)
         {
             var urls = new[]
@@ -61,10 +57,6 @@ namespace NodePulse.Services
             return new();
         }
 
-        // ================================================================
-        // Fabric API
-        // ================================================================
-
         public static async Task<List<string>> GetFabricApiVersionsAsync(string mcVersion)
         {
             try
@@ -92,10 +84,6 @@ namespace NodePulse.Services
             }
         }
 
-        // ================================================================
-        // Quilt Loader
-        // ================================================================
-
         public static async Task<List<string>> GetQuiltLoaderVersionsAsync(string mcVersion)
         {
             try
@@ -119,10 +107,6 @@ namespace NodePulse.Services
                 return new();
             }
         }
-
-        // ================================================================
-        // Forge
-        // ================================================================
 
         public static async Task<List<string>> GetForgeVersionsAsync(string mcVersion)
         {
@@ -271,10 +255,6 @@ namespace NodePulse.Services
             }
         }
 
-        // ================================================================
-        // NeoForge
-        // ================================================================
-
         public static async Task<List<string>> GetNeoForgeVersionsAsync(string mcVersion)
         {
             bool isLegacy = mcVersion == "1.20.1";
@@ -363,10 +343,6 @@ namespace NodePulse.Services
             return result.Distinct().ToList();
         }
 
-        // ================================================================
-        // OptiFine
-        // ================================================================
-
         public static async Task<List<string>> GetOptiFineVersionsAsync(string mcVersion)
         {
             try
@@ -425,10 +401,6 @@ namespace NodePulse.Services
 
             return new();
         }
-
-        // ================================================================
-        // 工具
-        // ================================================================
 
         private static (int minor, int patch) ParseMc(string v)
         {

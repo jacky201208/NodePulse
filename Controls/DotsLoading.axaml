@@ -1,0 +1,46 @@
+<UserControl x:Class="NodePulse.Controls.DotsLoading"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent"
+             IsHitTestVisible="False">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+        <Grid HorizontalAlignment="Center">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="12"/>
+                <RowDefinition Height="12"/>
+                <RowDefinition Height="12"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="12"/>
+            </Grid.ColumnDefinitions>
+
+            <Ellipse x:Name="Dot0" Grid.Row="0" Grid.Column="0" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}"/>
+            <Ellipse x:Name="Dot1" Grid.Row="0" Grid.Column="1" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}" Opacity="0.3"/>
+            <Ellipse x:Name="Dot2" Grid.Row="0" Grid.Column="2" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}" Opacity="0.1"/>
+
+            <Ellipse x:Name="Dot3" Grid.Row="1" Grid.Column="0" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}" Opacity="0.3"/>
+            <Ellipse x:Name="Dot4" Grid.Row="1" Grid.Column="1" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}" Opacity="0.1"/>
+            <Ellipse x:Name="Dot5" Grid.Row="1" Grid.Column="2" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}" Opacity="0.3"/>
+
+            <Ellipse x:Name="Dot6" Grid.Row="2" Grid.Column="0" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}" Opacity="0.1"/>
+            <Ellipse x:Name="Dot7" Grid.Row="2" Grid.Column="1" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}" Opacity="0.3"/>
+            <Ellipse x:Name="Dot8" Grid.Row="2" Grid.Column="2" Width="8" Height="8"
+                     Fill="{DynamicResource AccentBrush}" Opacity="0.3"/>
+        </Grid>
+        <TextBlock x:Name="PART_Label"
+                   Text="正在加载..."
+                   FontSize="13"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   HorizontalAlignment="Center"/>
+    </StackPanel>
+</UserControl>

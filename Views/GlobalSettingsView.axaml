@@ -139,6 +139,50 @@
         <Style Selector="ListBox.javaList ListBoxItem:selected:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="Transparent"/>
         </Style>
+
+        <Style Selector="Button.dialogGhost">
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.dialogGhost:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.dialogDanger">
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#E74C3C" Offset="0"/>
+                    <GradientStop Color="#F39C12" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
+        <Style Selector="Button.dialogDanger:pointerover">
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#F06050" Offset="0"/>
+                    <GradientStop Color="#FFB030" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
     </UserControl.Styles>
 
     <Grid Background="{DynamicResource AppWindowBackgroundBrush}">
@@ -168,8 +212,10 @@
                     Margin="0 0 0 16"
                     BorderBrush="{DynamicResource BorderPrimaryBrush}"
                     BorderThickness="1">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="TabScroll"
+                              HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Disabled"
+                              PointerWheelChanged="OnTabScrollPointerWheel">
                     <ItemsControl ItemsSource="{Binding Tabs}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -201,40 +247,9 @@
 
             <Panel Grid.Row="2">
 
-                <!-- ============ 通用 ============ -->
                 <ScrollViewer IsVisible="{Binding IsGeneralTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="20">
-                        <StackPanel>
-                            <TextBlock Text="Minecraft 目录" Classes="groupTitle"/>
-                            <Border Background="{DynamicResource SurfacePrimaryBrush}"
-                                    CornerRadius="8" Padding="16"
-                                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
-                                    BorderThickness="1">
-                                <StackPanel Spacing="12">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBox Text="{Binding McFolder}"
-                                                 Watermark="Minecraft 目录路径"
-                                                 Height="38"
-                                                 VerticalContentAlignment="Center"
-                                                 Background="{DynamicResource TextBoxBackgroundBrush}"
-                                                 Foreground="{DynamicResource TextPrimaryBrush}"
-                                                 BorderBrush="{DynamicResource BorderSecondaryBrush}"
-                                                 CornerRadius="6"/>
-                                        <Button Grid.Column="1"
-                                                Classes="accentBtn"
-                                                Content="浏览..."
-                                                Command="{Binding BrowseMcFolderCommand}"
-                                                Width="90" Height="38"
-                                                Margin="8 0 0 0"/>
-                                    </Grid>
-                                    <TextBlock Text="默认: 启动器目录下的 .minecraft (绿色版)"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource TextMutedBrush}"/>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
                         <StackPanel>
                             <TextBlock Text="启动器日志" Classes="groupTitle"/>
                             <Border Background="{DynamicResource SurfacePrimaryBrush}"
@@ -267,7 +282,6 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- ★ 新增：缓存管理 -->
                         <StackPanel>
                             <TextBlock Text="缓存管理" Classes="groupTitle"/>
                             <Border Background="{DynamicResource SurfacePrimaryBrush}"
@@ -321,7 +335,6 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ============ 下载 ============ -->
                 <ScrollViewer IsVisible="{Binding IsDownloadTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="20">
@@ -392,7 +405,6 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ============ 语言 ============ -->
                 <ScrollViewer IsVisible="{Binding IsLanguageTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="20">
@@ -428,7 +440,6 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ============ 启动和内存 ============ -->
                 <ScrollViewer IsVisible="{Binding IsLaunchMemoryTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="20">
@@ -554,7 +565,6 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ============ Java ============ -->
                 <ScrollViewer IsVisible="{Binding IsJavaTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="20">
@@ -640,7 +650,6 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- Java 下载 -->
                         <StackPanel>
                             <TextBlock Text="Java 下载" Classes="groupTitle"/>
                             <Border Background="{DynamicResource SurfacePrimaryBrush}"
@@ -653,7 +662,6 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource TextSecondaryBrush}"/>
 
-                                    <!-- Java 25 -->
                                     <Border Background="{DynamicResource SurfaceSecondaryBrush}"
                                             CornerRadius="8"
                                             Padding="14 12"
@@ -679,7 +687,6 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- Java 21 -->
                                     <Border Background="{DynamicResource SurfaceSecondaryBrush}"
                                             CornerRadius="8"
                                             Padding="14 12"
@@ -705,7 +712,6 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- Java 17 -->
                                     <Border Background="{DynamicResource SurfaceSecondaryBrush}"
                                             CornerRadius="8"
                                             Padding="14 12"
@@ -731,7 +737,6 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- Java 8 -->
                                     <Border Background="{DynamicResource SurfaceSecondaryBrush}"
                                             CornerRadius="8"
                                             Padding="14 12"
@@ -767,7 +772,6 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ============ 主题 ============ -->
                 <ScrollViewer IsVisible="{Binding IsThemeTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="20">
@@ -797,7 +801,111 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ============ 帮助与反馈 ============ -->
+                <ScrollViewer IsVisible="{Binding IsUpdateTab}"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="20">
+                        <StackPanel>
+                            <TextBlock Text="更新源" Classes="groupTitle"/>
+                            <Border Background="{DynamicResource SurfacePrimaryBrush}"
+                                    CornerRadius="8" Padding="16"
+                                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                                    BorderThickness="1">
+                                <StackPanel Spacing="14">
+                                    <Grid ColumnDefinitions="*,240">
+                                        <TextBlock Text="检查更新的源" Classes="rowLabel"/>
+                                        <ComboBox Grid.Column="1"
+                                                  ItemsSource="{Binding UpdateSources}"
+                                                  SelectedItem="{Binding SelectedUpdateSource}"
+                                                  Height="36"
+                                                  HorizontalAlignment="Stretch"
+                                                  VerticalContentAlignment="Center"
+                                                  Background="{DynamicResource TextBoxBackgroundBrush}"
+                                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                                  BorderBrush="{DynamicResource BorderSecondaryBrush}"
+                                                  CornerRadius="6"/>
+                                    </Grid>
+                                    <TextBlock Text="自动检测：首次启动会根据系统地区自动选择 Gitee（国内）或 GitHub（海外）。"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock Text="检查更新" Classes="groupTitle"/>
+                            <Border Background="{DynamicResource SurfacePrimaryBrush}"
+                                    CornerRadius="8" Padding="16"
+                                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                                    BorderThickness="1">
+                                <StackPanel Spacing="14">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0" Spacing="4">
+                                            <TextBlock Text="当前版本"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                            <TextBlock Text="{Binding AppVersion}"
+                                                       FontSize="16"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1"
+                                                Classes="accentBtn"
+                                                Content="检查更新"
+                                                Command="{Binding CheckUpdateCommand}"
+                                                Width="100" Height="36"
+                                                VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding UpdateStatusText}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextLinkBrush}"/>
+
+                                    <Button Classes="accentBtn"
+                                            Content="立即更新"
+                                            Command="{Binding DownloadUpdateCommand}"
+                                            IsVisible="{Binding HasUpdate}"
+                                            Width="100" Height="36"
+                                            HorizontalAlignment="Left"/>
+
+                                    <StackPanel IsVisible="{Binding IsDownloading}" Spacing="6">
+                                        <ProgressBar Value="{Binding DownloadProgress}"
+                                                     Minimum="0" Maximum="100"
+                                                     Height="6"
+                                                     CornerRadius="3"/>
+                                        <TextBlock Text="{Binding DownloadProgress, StringFormat='{}{0:F1}%'}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   HorizontalAlignment="Right"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock Text="关于更新" Classes="groupTitle"/>
+                            <Border Background="{DynamicResource SurfacePrimaryBrush}"
+                                    CornerRadius="8" Padding="16"
+                                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                                    BorderThickness="1">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="启动器会在首次启动时自动检测所在地区（中国 / 海外），选择合适的更新源。"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               LineHeight="18"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock Text="你也可以在这里手动切换到其他更新源。更新包下载地址会根据你的系统和架构自动匹配。"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               LineHeight="18"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
                 <ScrollViewer IsVisible="{Binding IsHelpTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="20">
@@ -930,5 +1038,37 @@
                            Foreground="{DynamicResource TextLinkBrush}"/>
             </Grid>
         </Grid>
+
+        <Border IsVisible="{Binding IsCacheDialogOpen}"
+                Background="#66000000"
+                PointerPressed="OnCacheDialogBackdropPressed">
+            <Border Width="460"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource SurfacePrimaryBrush}"
+                    CornerRadius="16" Padding="26 22"
+                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                    BorderThickness="1"
+                    BoxShadow="0 8 32 0 #40000000">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="清理缓存"
+                               FontSize="22" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+
+                    <TextBlock Text="{Binding CacheDialogMessage}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               LineHeight="21"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10"
+                                HorizontalAlignment="Right" Margin="0 4 0 0">
+                        <Button Classes="dialogGhost" Content="取消"
+                                Command="{Binding CancelClearCacheCommand}"/>
+                        <Button Classes="dialogDanger" Content="清理"
+                                Command="{Binding ConfirmClearCacheCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
 </UserControl>

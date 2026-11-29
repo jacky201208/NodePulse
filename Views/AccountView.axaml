@@ -5,7 +5,7 @@
              xmlns:controls="clr-namespace:NodePulse.Controls"
              x:Name="AccountViewControl">
     <UserControl.Styles>
-        <!-- 可点击卡片 -->
+
         <Style Selector="Border.clickableCard">
             <Setter Property="Transitions">
                 <Transitions>
@@ -26,7 +26,6 @@
             <Setter Property="RenderTransform" Value="translateY(0px)"/>
         </Style>
 
-        <!-- 卡片底部操作按钮 -->
         <Style Selector="Button.cardActionBtn">
             <Setter Property="Height" Value="40"/>
             <Setter Property="Padding" Value="18 0"/>
@@ -66,7 +65,6 @@
             <Setter Property="Background" Value="#B84455"/>
         </Style>
 
-        <!-- 底部添加按钮 -->
         <Style Selector="Button.addBtn">
             <Setter Property="Height" Value="46"/>
             <Setter Property="Padding" Value="24 0"/>
@@ -124,7 +122,6 @@
 
     <Panel>
 
-        <!-- ========== 卡片浏览模式 ========== -->
         <Grid IsVisible="{Binding !IsDetailView}"
               Background="{DynamicResource OverlayBackgroundBrush}"
               ClipToBounds="True">
@@ -144,7 +141,6 @@
 
             <Grid RowDefinitions="Auto,*,Auto" Margin="32 24">
 
-                <!-- 顶部标题 -->
                 <StackPanel Grid.Row="0" Spacing="6" Margin="0 0 0 14">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <controls:EmojiIcon IconSource="avares://NodePulse/Assets/Icons/Emoji/user.png"
@@ -161,10 +157,8 @@
                                Foreground="{DynamicResource TextSecondaryBrush}"/>
                 </StackPanel>
 
-                <!-- 中间：卡片网格 + 空状态 -->
                 <Grid Grid.Row="1">
 
-                    <!-- 空状态 -->
                     <Border MaxWidth="440"
                             MinHeight="360"
                             HorizontalAlignment="Center"
@@ -200,7 +194,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 卡片网格 -->
                     <ItemsControl ItemsSource="{Binding PagedAccounts}"
                                   IsVisible="{Binding HasAccounts}">
                         <ItemsControl.ItemsPanel>
@@ -221,7 +214,6 @@
                                         PointerPressed="OnCardPointerPressed">
                                     <StackPanel Spacing="10">
 
-                                        <!-- 头像 -->
                                         <Border Width="64" Height="64"
                                                 CornerRadius="16"
                                                 HorizontalAlignment="Center"
@@ -252,7 +244,6 @@
                                             </Panel>
                                         </Border>
 
-                                        <!-- 用户名 -->
                                         <TextBlock Text="{Binding Username}"
                                                    FontSize="16"
                                                    FontWeight="Bold"
@@ -261,7 +252,6 @@
                                                    MaxWidth="200"
                                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
 
-                                        <!-- 类型 -->
                                         <Border Background="{DynamicResource SurfaceSecondaryBrush}"
                                                 CornerRadius="6"
                                                 Padding="10 4"
@@ -276,7 +266,6 @@
                                                 Background="{DynamicResource BorderSubtleBrush}"
                                                 Margin="0 2"/>
 
-                                        <!-- UUID -->
                                         <TextBlock Text="{Binding ShortUuid}"
                                                    FontSize="11"
                                                    FontFamily="Consolas,Menlo,monospace"
@@ -292,10 +281,8 @@
                     </ItemsControl>
                 </Grid>
 
-                <!-- 底部操作区 -->
                 <StackPanel Grid.Row="2" Spacing="12" Margin="0 14 0 0">
 
-                    <!-- 翻页 -->
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto,*"
                           IsVisible="{Binding HasAccounts}">
                         <TextBlock Grid.Column="1"
@@ -386,7 +373,6 @@
             </Grid>
         </Grid>
 
-        <!-- ========== 详情模式 ========== -->
         <views:AccountDetailView IsVisible="{Binding IsDetailView}"/>
 
     </Panel>

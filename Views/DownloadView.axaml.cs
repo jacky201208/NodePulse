@@ -1,7 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Media.Transformation;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using NodePulse.ViewModels;
 
 namespace NodePulse.Views;
@@ -11,13 +17,10 @@ public partial class DownloadView : UserControl
     private bool _loadTriggered;
     private DownloadViewModel? _hookedVm;
 
-    /// <summary>已创建的 Tab 视图缓存（LRU，最多保留 2 个）</summary>
     private readonly Dictionary<DownloadTabKind, Control> _viewCache = new();
 
-    /// <summary>LRU 顺序（队首最旧）</summary>
     private readonly List<DownloadTabKind> _cacheOrder = new();
 
-    /// <summary>★ 视图缓存上限：超过则释放最旧的视图</summary>
     private const int MaxCachedViews = 1;
 
     public DownloadView()
@@ -37,6 +40,8 @@ public partial class DownloadView : UserControl
         {
             vm.EnsureLoaded();
         }
+
+        ScheduleVersionCardEntrance();
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -57,6 +62,82 @@ public partial class DownloadView : UserControl
     {
         if (e.PropertyName == nameof(DownloadViewModel.SelectedTab))
             UpdateTabContent();
+        else if (e.PropertyName == nameof(DownloadViewModel.VersionList))
+            ScheduleVersionCardEntrance();
+        else if (e.PropertyName == nameof(DownloadViewModel.IsInstanceTab)
+                 && _hookedVm?.IsInstanceTab == true)
+            ScheduleVersionCardEntrance();
+    }
+
+    private int _entranceToken;
+
+    private void ScheduleVersionCardEntrance()
+    {
+        var items = VersionItems;
+        if (items == null) return;
+
+        int token = ++_entranceToken;
+        Dispatcher.UIThread.Post(() => PlayVersionCardEntrance(items, token), DispatcherPriority.Loaded);
+    }
+
+    private async void PlayVersionCardEntrance(ItemsControl items, int token)
+    {
+        try
+        {
+            List<Border> cards = new();
+
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                cards = items.GetVisualDescendants()
+                    .OfType<Border>()
+                    .Where(b => b.Classes.Contains("versionCardBorder"))
+                    .ToList();
+
+                if (cards.Count > 0) break;
+
+                await Task.Delay(50);
+            }
+
+            if (cards.Count == 0) return;
+
+            var settled = TransformOperations.Parse("translateX(0px)");
+            var sw = Stopwatch.StartNew();
+
+            for (int i = 0; i < cards.Count; i++)
+            {
+                if (token != _entranceToken || !items.IsAttachedToVisualTree()) return;
+
+                double waitMs = Math.Min(i * 34.0, 420.0) - sw.Elapsed.TotalMilliseconds;
+
+                if (waitMs > 0)
+                    await Task.Delay((int)waitMs);
+
+                if (token != _entranceToken) return;
+
+                cards[i].Opacity = 1;
+                cards[i].RenderTransform = settled;
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private void OnTabScrollPointerWheel(object? sender, Avalonia.Input.PointerWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer scroll) return;
+
+        var delta = Math.Abs(e.Delta.Y) > 0.001 ? e.Delta.Y : e.Delta.X;
+        if (Math.Abs(delta) < 0.001) return;
+
+        var maxOffset = Math.Max(0, scroll.Extent.Width - scroll.Viewport.Width);
+        if (maxOffset <= 0) return;
+
+        var step = Math.Abs(delta) >= 1 ? delta : delta * 50;
+        var newOffset = Math.Clamp(scroll.Offset.X - step * 60, 0, maxOffset);
+
+        scroll.Offset = new Avalonia.Vector(newOffset, scroll.Offset.Y);
+        e.Handled = true;
     }
 
     private void UpdateTabContent()
@@ -69,7 +150,6 @@ public partial class DownloadView : UserControl
             return;
         }
 
-        // 缓存命中 → 更新 LRU 顺序，直接复用
         if (_viewCache.TryGetValue(vm.SelectedTab, out var cached))
         {
             _cacheOrder.Remove(vm.SelectedTab);
@@ -91,8 +171,14 @@ public partial class DownloadView : UserControl
             case DownloadTabKind.DataPack:
                 view = new ContentDownloadView { DataContext = vm.DatapackVm };
                 break;
+            case DownloadTabKind.ResourcePack:
+                view = new ContentDownloadView { DataContext = vm.ResourcePackVm };
+                break;
             case DownloadTabKind.ShaderPack:
                 view = new ContentDownloadView { DataContext = vm.ShaderVm };
+                break;
+            case DownloadTabKind.World:
+                view = new ContentDownloadView { DataContext = vm.WorldVm };
                 break;
             case DownloadTabKind.CustomDownload:
                 view = new CustomDownloadView { DataContext = vm.CustomVm };
@@ -101,7 +187,6 @@ public partial class DownloadView : UserControl
 
         if (view == null) return;
 
-        // ★ LRU 淘汰：超过上限时释放最旧的视图
         if (_viewCache.Count >= MaxCachedViews && _cacheOrder.Count > 0)
         {
             var oldest = _cacheOrder[0];

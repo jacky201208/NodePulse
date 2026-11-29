@@ -26,10 +26,6 @@ namespace NodePulse.ViewModels
 
         private readonly Dictionary<string, Bitmap?> _cardAvatarCache = new();
 
-        // ================================================================
-        // 卡片翻页（每页 6 张）
-        // ================================================================
-
         private const int PageSize = 6;
 
         private int _currentPage;
@@ -57,10 +53,6 @@ namespace NodePulse.ViewModels
 
         private ObservableCollection<Account> _pagedAccounts = new();
         public ObservableCollection<Account> PagedAccounts => _pagedAccounts;
-
-        // ================================================================
-        // 详情页
-        // ================================================================
 
         private bool _isDetailView;
         public bool IsDetailView
@@ -137,17 +129,11 @@ namespace NodePulse.ViewModels
 
         public bool DetailHasProfiles => _detailAccount?.AvailableProfiles?.Count > 0;
 
-        // ★ 是否显示"导入皮肤"按钮（离线 / 微软才显示；外置隐藏）
         public bool DetailCanImportSkin =>
             _detailAccount != null && _detailAccount.AccountType != "yggdrasil";
 
-        // ★ 切换皮肤按钮文字（外置账户提示去皮肤站换）
         public string DetailManageButtonText =>
             DetailIsYggdrasil ? "去皮肤站更换" : "切换皮肤";
-
-        // ================================================================
-        // 详情页皮肤
-        // ================================================================
 
         private Bitmap? _avatarBitmap;
         public Bitmap? AvatarBitmap
@@ -214,6 +200,8 @@ namespace NodePulse.ViewModels
                 {
                     if (_detailAccount.LocalSkinPath == "__alex__")
                         return "当前使用默认 Alex 皮肤。";
+                    if (BuiltInSkinService.TryGetName(_detailAccount.LocalSkinPath, out var builtinName))
+                        return $"当前使用内置皮肤 {BuiltInSkinService.DisplayName(builtinName)}。";
                     return "当前使用本地导入的皮肤。";
                 }
 
@@ -229,10 +217,6 @@ namespace NodePulse.ViewModels
         }
 
         public bool HasSkinNotice => !string.IsNullOrEmpty(DetailSkinNotice);
-
-        // ================================================================
-        // 当前启动账户
-        // ================================================================
 
         private Account? _currentAccount;
         public Account? CurrentAccount
@@ -255,20 +239,12 @@ namespace NodePulse.ViewModels
 
         public bool HasCurrentAccount => CurrentAccount != null;
 
-        // ================================================================
-        // 状态
-        // ================================================================
-
         private string _statusText = "";
         public string StatusText
         {
             get => _statusText;
             set => SetProperty(ref _statusText, value);
         }
-
-        // ================================================================
-        // Commands
-        // ================================================================
 
         public AsyncRelayCommand AddOfflineCommand { get; }
         public AsyncRelayCommand AddYggdrasilCommand { get; }
@@ -315,10 +291,6 @@ namespace NodePulse.ViewModels
 
             LoadAccounts();
         }
-
-        // ================================================================
-        // 载入
-        // ================================================================
 
         private void LoadAccounts()
         {
@@ -405,16 +377,11 @@ namespace NodePulse.ViewModels
             RefreshPage();
         }
 
-        // ================================================================
-        // ★ 皮肤导入 / 管理
-        // ================================================================
-
         private async Task ImportSkinAsync()
         {
             var acc = DetailAccount;
             if (acc == null) return;
 
-            // 外置账户不允许导入
             if (acc.AccountType == "yggdrasil")
             {
                 await _dialogService.ShowMessageAsync("提示",
@@ -490,7 +457,6 @@ namespace NodePulse.ViewModels
             var acc = DetailAccount;
             if (acc == null) return;
 
-            // ★ 外置账户：打开皮肤站官网
             if (acc.AccountType == "yggdrasil" && !string.IsNullOrEmpty(acc.ApiRoot))
             {
                 var siteUrl = GetSiteBaseUrl(acc.ApiRoot);
@@ -525,7 +491,6 @@ namespace NodePulse.ViewModels
                 return;
             }
 
-            // 离线 / 微软：打开本地皮肤管理窗口
             var selected = await _dialogService.ShowSkinManagerAsync(acc);
             if (selected == null) return;
 
@@ -541,11 +506,6 @@ namespace NodePulse.ViewModels
             StatusText = "已切换皮肤";
         }
 
-        /// <summary>
-        /// 从 ApiRoot 提取皮肤站官网地址
-        ///   https://littleskin.cn/api/yggdrasil → https://littleskin.cn
-        ///   https://littleskin.cn                → https://littleskin.cn
-        /// </summary>
         private static string GetSiteBaseUrl(string apiRoot)
         {
             var root = apiRoot.Trim().TrimEnd('/');
@@ -557,20 +517,27 @@ namespace NodePulse.ViewModels
             return root;
         }
 
-        // ================================================================
-        // 核心：加载皮肤 Bitmap
-        // ================================================================
-
         internal static async Task<Bitmap?> LoadSkinInternalAsync(Account acc, bool isCard)
         {
             try
             {
-                // 1. 本地皮肤
                 if (!string.IsNullOrEmpty(acc.LocalSkinPath))
                 {
+                    string? builtinName = null;
                     if (acc.LocalSkinPath == "__alex__")
+                        builtinName = "Alex";
+                    else if (BuiltInSkinService.TryGetName(acc.LocalSkinPath, out var n))
+                        builtinName = n;
+
+                    if (builtinName != null)
                     {
-                        return await LoadFromMcHeadsAsync("MHF_Alex", isCard);
+                        var builtinBytes = BuiltInSkinService.ReadBytes(builtinName);
+                        if (builtinBytes != null)
+                        {
+                            return isCard
+                                ? CropHeadFromSkin(builtinBytes)
+                                : BuildBodyFromSkin(builtinBytes);
+                        }
                     }
 
                     if (File.Exists(acc.LocalSkinPath))
@@ -585,7 +552,6 @@ namespace NodePulse.ViewModels
                     }
                 }
 
-                // 2. 外置账户：从皮肤站
                 if (acc.AccountType == "yggdrasil" && !string.IsNullOrEmpty(acc.ApiRoot))
                 {
                     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
@@ -609,8 +575,21 @@ namespace NodePulse.ViewModels
                     }
                 }
 
-                // 3. 兜底
-                return await LoadFromMcHeadsAsync(acc.Username, isCard);
+                if (acc.AccountType == "microsoft")
+                {
+                    var online = await LoadFromMcHeadsAsync(acc.Username, isCard);
+                    if (online != null) return online;
+                }
+
+                var steveBytes = BuiltInSkinService.ReadBytes("Steve");
+                if (steveBytes != null)
+                {
+                    return isCard
+                        ? CropHeadFromSkin(steveBytes)
+                        : BuildBodyFromSkin(steveBytes);
+                }
+
+                return null;
             }
             catch
             {
@@ -684,10 +663,6 @@ namespace NodePulse.ViewModels
 
             return null;
         }
-
-        // ================================================================
-        // 详情页操作
-        // ================================================================
 
         private void OpenDetail(Account? acc)
         {
@@ -790,10 +765,6 @@ namespace NodePulse.ViewModels
             StatusText = $"已删除：{acc.Username}";
         }
 
-        // ================================================================
-        // 详情页皮肤 + 披风加载
-        // ================================================================
-
         private async Task LoadAvatarAsync()
         {
             var acc = _detailAccount;
@@ -836,7 +807,9 @@ namespace NodePulse.ViewModels
 
                 if (skin == null)
                 {
-                    skin = await LoadFromMcHeadsAsync("MHF_Steve", isCard: false);
+                    var steveBytes = BuiltInSkinService.ReadBytes("Steve");
+                    if (steveBytes != null)
+                        skin = BuildBodyFromSkin(steveBytes);
                 }
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
@@ -893,10 +866,6 @@ namespace NodePulse.ViewModels
             return null;
         }
 
-        // ================================================================
-        // 规范化 ApiRoot
-        // ================================================================
-
         private static string NormalizeApiRoot(string raw)
         {
             var root = raw.Trim().TrimEnd('/');
@@ -911,10 +880,6 @@ namespace NodePulse.ViewModels
 
             return root + "/api/yggdrasil";
         }
-
-        // ================================================================
-        // 拼图工具
-        // ================================================================
 
         private static Bitmap? CropHeadFromSkin(byte[] skinBytes)
         {
@@ -1038,10 +1003,6 @@ namespace NodePulse.ViewModels
             catch { return null; }
         }
 
-        // ================================================================
-        // 添加离线账户
-        // ================================================================
-
         private async Task AddOfflineAsync()
         {
             var name = await _dialogService.ShowTextInputAsync(
@@ -1069,10 +1030,6 @@ namespace NodePulse.ViewModels
 
             StatusText = $"已添加离线账户：{acc.Username}";
         }
-
-        // ================================================================
-        // 添加外置登录
-        // ================================================================
 
         private async Task AddYggdrasilAsync()
         {
@@ -1169,10 +1126,6 @@ namespace NodePulse.ViewModels
             StatusText = $"外置登录成功：{acc.Username} @ {acc.ServerName}";
         }
 
-        // ================================================================
-        // 添加正版（微软）账户
-        // ================================================================
-
         private async Task AddMicrosoftAsync()
         {
             StatusText = "正在打开微软授权...";
@@ -1190,6 +1143,7 @@ namespace NodePulse.ViewModels
                 Username = login.Username,
                 Uuid = FormatUuid(login.Uuid),
                 AccessToken = login.AccessToken,
+                MicrosoftRefreshToken = login.RefreshToken ?? "",
                 ClientToken = MicrosoftAuth.ClientId,
                 UserType = "msa",
                 AccountType = "microsoft",
@@ -1223,7 +1177,6 @@ namespace NodePulse.ViewModels
             StatusText = $"正版登录成功：{acc.Username}";
         }
 
-        /// <summary>把无连字符 UUID 还原为带连字符形式。</summary>
         private static string FormatUuid(string raw)
         {
             raw = raw?.Trim() ?? "";

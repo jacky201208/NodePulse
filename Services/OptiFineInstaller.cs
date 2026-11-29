@@ -50,10 +50,6 @@ namespace NodePulse.Services
             Debug.WriteLine($"[OptiFineInstaller] {msg}");
         }
 
-        // ================================================================
-        // 版本解析与 URL 构造
-        // ================================================================
-
         public static (string type, string patch) SplitVersion(string ofVersion)
         {
             var idx = ofVersion.IndexOf('_', ofVersion.IndexOf('_') + 1);
@@ -66,10 +62,6 @@ namespace NodePulse.Services
         {
             return $"https://bmclapi2.bangbang93.com/optifine/{mcVersion}/{type}/{patch}";
         }
-
-        // ================================================================
-        // 下载 installer.jar
-        // ================================================================
 
         public static async Task<string> DownloadInstallerAsync(
             string mcVersion, string ofVersion,
@@ -144,10 +136,6 @@ namespace NodePulse.Services
             return targetPath;
         }
 
-        // ================================================================
-        // 主流程：抽取 + 手写 JSON（PCL2 方案）
-        // ================================================================
-
         public static async Task InstallAsync(
             string mcVersion, string ofVersion, string targetName,
             IProgress<DownloadProgress>? progress = null)
@@ -173,7 +161,6 @@ namespace NodePulse.Services
 
             try
             {
-                // ---------- 1. 下载 OptiFine installer jar ----------
                 progress?.Report(new DownloadProgress
                 {
                     Stage = "下载 OptiFine 安装器",
@@ -190,7 +177,6 @@ namespace NodePulse.Services
                     Done = 15, Total = 100
                 });
 
-                // ---------- 2. 下载原版 JSON 和 client.jar ----------
                 Log($"[Step2] 获取原版 {mcVersion} 信息...");
 
                 progress?.Report(new DownloadProgress
@@ -235,7 +221,6 @@ namespace NodePulse.Services
                 await DownloadToFileAsync(clientUrl, targetJar, clientSize, progress);
                 Log($"[Step2] client.jar 下载完成，大小 {new FileInfo(targetJar).Length}");
 
-                // ---------- 3. 抽取 optifine/** ----------
                 Log($"[Step3] 开始抽取 optifine/**...");
 
                 progress?.Report(new DownloadProgress
@@ -278,7 +263,6 @@ namespace NodePulse.Services
                         $"顶层目录：{string.Join(", ", topDirs)}");
                 }
 
-                // ---------- 3.2 释放 launchwrapper-of ----------
                 Log($"[Step4] 释放 launchwrapper-of...");
 
                 progress?.Report(new DownloadProgress
@@ -306,7 +290,6 @@ namespace NodePulse.Services
                     throw new Exception($"复制 launchwrapper-of 到 libraries 失败：{ex.Message}", ex);
                 }
 
-                // ---------- 4. 生成版本 JSON ----------
                 Log($"[Step5] 生成版本 JSON...");
 
                 progress?.Report(new DownloadProgress
@@ -323,7 +306,6 @@ namespace NodePulse.Services
                 File.WriteAllText(targetJson, jsonText, Utf8NoBom);
                 Log($"[Step5] JSON 已写入：{targetJson}，大小 {jsonText.Length} 字符");
 
-                // ---------- 5. 校验补全 ----------
                 Log($"[Step6] 调用 ValidateAndRepairAsync...");
 
                 progress?.Report(new DownloadProgress
@@ -359,10 +341,6 @@ namespace NodePulse.Services
                 throw;
             }
         }
-
-        // ================================================================
-        // 从源 jar 抽取
-        // ================================================================
 
         private static int ExtractJarSubset(
             string srcJarPath, string dstJarPath, string prefix)
@@ -401,10 +379,6 @@ namespace NodePulse.Services
 
             return count;
         }
-
-        // ================================================================
-        // 生成 OptiFine 版本 JSON
-        // ================================================================
 
         private static JsonObject BuildOptiFineJson(
             JsonObject vanillaRoot,
@@ -450,10 +424,6 @@ namespace NodePulse.Services
 
             return result;
         }
-
-        // ================================================================
-        // HTTP 下载辅助
-        // ================================================================
 
         private static async Task<string> GetStringWithFallback(string officialUrl)
         {

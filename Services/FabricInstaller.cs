@@ -26,22 +26,15 @@ namespace NodePulse.Services
             "https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/{0}/{1}/profile/json"
         };
 
-        // ================================================================
-        // 生成 Fabric profile JSON：拉取 Fabric profile + 原版 JSON，合并成独立版本
-        // ================================================================
         public static async Task GenerateProfileAsync(
             string mcVersion, string loaderVersion, string targetName)
         {
-            // 1. 拉取 Fabric profile
             var fabricJson = await FetchFabricProfileAsync(mcVersion, loaderVersion);
 
-            // 2. 拉取原版 JSON
             var vanillaJson = await FetchVanillaVersionJsonAsync(mcVersion);
 
-            // 3. 合并成独立版本
             var mergedJson = MergeVersionJson(vanillaJson, fabricJson, targetName);
 
-            // 4. 保存到 versions/{targetName}/{targetName}.json
             var targetDir = Path.Combine(
                 VersionScanner.MinecraftFolder, "versions", targetName);
             Directory.CreateDirectory(targetDir);
@@ -51,10 +44,6 @@ namespace NodePulse.Services
                 mergedJson.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
                 System.Text.Encoding.UTF8);
         }
-
-        // ================================================================
-        // 拉取
-        // ================================================================
 
         private static async Task<string> FetchFabricProfileAsync(
             string mcVersion, string loaderVersion)
@@ -108,10 +97,6 @@ namespace NodePulse.Services
             }
         }
 
-        // ================================================================
-        // 合并原版 + Fabric，生成独立版本 JSON
-        // ================================================================
-
         private static JsonObject MergeVersionJson(
             string vanillaJson, string fabricJson, string targetName)
         {
@@ -120,7 +105,6 @@ namespace NodePulse.Services
             var fabric = JsonNode.Parse(fabricJson)?.AsObject()
                 ?? throw new Exception("Fabric JSON 解析失败");
 
-            // libraries：原版 + Fabric
             var mergedLibs = new JsonArray();
 
             if (vanilla["libraries"] is JsonArray vLibs)
@@ -131,7 +115,6 @@ namespace NodePulse.Services
                 foreach (var lib in fLibs)
                     mergedLibs.Add(lib?.DeepClone());
 
-            // arguments.jvm / game：原版 + Fabric
             var mergedJvm = new JsonArray();
             var mergedGame = new JsonArray();
 
@@ -157,7 +140,6 @@ namespace NodePulse.Services
                 ["game"] = mergedGame
             };
 
-            // 构造最终 JSON（无 inheritsFrom）
             var result = new JsonObject
             {
                 ["id"] = targetName,
@@ -179,16 +161,6 @@ namespace NodePulse.Services
             return result;
         }
 
-        // ================================================================
-        // Fabric API 下载到 versions/{targetName}/mods/
-        // ================================================================
-
-        /// <summary>
-        /// 下载 Fabric API 到 mods/。
-        /// </summary>
-        /// <param name="mcVersion">Minecraft 版本（如 1.20.1）</param>
-        /// <param name="targetName">实例名（版本目录名）</param>
-        /// <param name="preferredVersion">用户选定的 API 版本号，留空则自动选最新</param>
         public static async Task<bool> InstallFabricApiAsync(
             string mcVersion,
             string targetName,
@@ -203,7 +175,6 @@ namespace NodePulse.Services
                 var existing = Directory.GetFiles(modsDir, "fabric-api-*.jar");
                 if (existing.Length > 0) return true;
 
-                // Modrinth API 查询
                 var url = $"https://api.modrinth.com/v2/project/fabric-api/version" +
                           $"?game_versions=%5B%22{mcVersion}%22%5D" +
                           $"&loaders=%5B%22fabric%22%5D";
@@ -212,7 +183,6 @@ namespace NodePulse.Services
                 var arr = JsonNode.Parse(json)?.AsArray();
                 if (arr == null || arr.Count == 0) return false;
 
-                // 优先匹配用户选的版本
                 JsonNode? chosen = null;
 
                 if (!string.IsNullOrEmpty(preferredVersion))
@@ -251,7 +221,6 @@ namespace NodePulse.Services
 
                 var target = Path.Combine(modsDir, fileName);
 
-                // BMCLAPI 镜像 Modrinth
                 var mirrorUrl = downloadUrl.Replace(
                     "https://cdn.modrinth.com/",
                     "https://bmclapi2.bangbang93.com/");

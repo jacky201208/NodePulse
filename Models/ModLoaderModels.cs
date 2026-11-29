@@ -22,13 +22,6 @@ namespace NodePulse.Models
         public string IconBg { get; set; } = "#3A3855";
         public Bitmap? IconBitmap { get; set; }
 
-        /// <summary>
-        /// ★ 图标大小按加载器类型缩放：
-        ///   原版：36（缩小）
-        ///   OptiFine / Quilt：44（扩大）
-        ///   Forge：38（略小）
-        ///   其他：40（正常）
-        /// </summary>
         public double IconSize => Type switch
         {
             ModLoaderType.None => 36,
@@ -52,8 +45,6 @@ namespace NodePulse.Models
         public ObservableCollection<string> AvailableApiVersions { get; } = new();
         [ObservableProperty] private string _selectedApiVersion = "";
         [ObservableProperty] private bool _installFabricApi = true;
-
-        // ============ 显示控制 ============
 
         public bool IsVanilla => Type == ModLoaderType.None;
         public bool ShowVersionArea => !IsVanilla;

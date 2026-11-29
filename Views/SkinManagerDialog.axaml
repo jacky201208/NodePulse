@@ -8,7 +8,7 @@
         Background="#1E1C30"
         SystemDecorations="BorderOnly">
     <Window.Styles>
-        <!-- 皮肤卡片 -->
+
         <Style Selector="Button.skinCard">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -68,7 +68,6 @@
 
     <Grid RowDefinitions="Auto,*,Auto" Margin="24 20 24 20">
 
-        <!-- 标题 -->
         <StackPanel Grid.Row="0" Spacing="6" Margin="0 0 0 18">
             <TextBlock Text="皮肤管理"
                        FontSize="22"
@@ -79,15 +78,13 @@
                        Foreground="#8888A0"/>
         </StackPanel>
 
-        <!-- 皮肤列表 -->
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="18">
 
-                <!-- 默认皮肤 -->
                 <StackPanel Spacing="10">
-                    <TextBlock Text="默认"
+                    <TextBlock Text="内置皮肤（离线可用）"
                                FontSize="13"
                                FontWeight="SemiBold"
                                Foreground="#A9A9C2"/>
@@ -129,7 +126,6 @@
                     </ItemsControl>
                 </StackPanel>
 
-                <!-- 已导入 -->
                 <StackPanel Spacing="10" x:Name="ImportedSection">
                     <TextBlock Text="已导入"
                                FontSize="13"
@@ -173,7 +169,6 @@
                     </ItemsControl>
                 </StackPanel>
 
-                <!-- 空提示 -->
                 <TextBlock x:Name="EmptyHint"
                            Text="还没有导入任何皮肤。点击「导入皮肤」按钮添加。"
                            FontSize="12"
@@ -185,7 +180,6 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- 底部 -->
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0 16 0 0">
             <TextBlock x:Name="StatusLabel"
                        Grid.Column="0"

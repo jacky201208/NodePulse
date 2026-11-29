@@ -10,7 +10,6 @@
                    Foreground="{DynamicResource TextPrimaryBrush}"
                    Margin="0 0 0 20"/>
 
-        <!-- 下载链接：标签 + 输入框 横排 -->
         <Grid Grid.Row="1"
               ColumnDefinitions="80,12,*"
               Margin="0 0 0 14">
@@ -33,7 +32,6 @@
                      VerticalContentAlignment="Center"/>
         </Grid>
 
-        <!-- 保存位置：标签 + 输入框 + 浏览按钮 横排 -->
         <Grid Grid.Row="2"
               ColumnDefinitions="80,12,*,10,Auto"
               Margin="0 0 0 14">
@@ -70,7 +68,6 @@
                     FontSize="13"/>
         </Grid>
 
-        <!-- 文件名：标签 + 输入框 横排 -->
         <Grid Grid.Row="3"
               ColumnDefinitions="80,12,*"
               Margin="0 0 0 14">
@@ -93,7 +90,6 @@
                      VerticalContentAlignment="Center"/>
         </Grid>
 
-        <!-- 进度条 + 状态 -->
         <StackPanel Grid.Row="4" Spacing="8" Margin="0 0 0 16">
             <ProgressBar Value="{Binding Percent}"
                          Minimum="0" Maximum="100"
@@ -107,7 +103,6 @@
                        Foreground="{DynamicResource TextMutedBrush}"/>
         </StackPanel>
 
-        <!-- 底部按钮：与输入框左边缘对齐（左边距 = 标签 80 + 间隔 12 = 92） -->
         <StackPanel Grid.Row="5"
                     Orientation="Horizontal"
                     Spacing="12"

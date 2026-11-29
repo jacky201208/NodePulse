@@ -1,0 +1,16 @@
+<Window x:Class="NodePulse.Views.SplashWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="200" Height="200"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="False"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+
+    <Image x:Name="LogoImage"
+           Width="160" Height="160"
+           Stretch="Uniform"
+           Opacity="1"/>
+</Window>

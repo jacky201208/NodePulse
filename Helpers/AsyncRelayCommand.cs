@@ -18,6 +18,10 @@ namespace NodePulse.Helpers
 
         public bool CanExecute(object? parameter) => !_isRunning && (_canExecute?.Invoke() ?? true);
 
+        public event EventHandler? CanExecuteChanged;
+
+        public event EventHandler<Exception>? ExecutionFailed;
+
         public async void Execute(object? parameter)
         {
             if (!CanExecute(parameter)) return;
@@ -26,14 +30,18 @@ namespace NodePulse.Helpers
             {
                 await _execute();
             }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[AsyncRelayCommand] 执行失败: {ex}");
+                ExecutionFailed?.Invoke(this, ex);
+            }
             finally
             {
                 _isRunning = false;
                 RaiseCanExecuteChanged();
             }
         }
-
-        public event EventHandler? CanExecuteChanged;
 
         public void RaiseCanExecuteChanged()
         {
@@ -60,6 +68,10 @@ namespace NodePulse.Helpers
             return _canExecute?.Invoke(val) ?? true;
         }
 
+        public event EventHandler? CanExecuteChanged;
+
+        public event EventHandler<Exception>? ExecutionFailed;
+
         public async void Execute(object? parameter)
         {
             if (!CanExecute(parameter)) return;
@@ -69,14 +81,18 @@ namespace NodePulse.Helpers
             {
                 await _execute(val);
             }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[AsyncRelayCommand<{typeof(T).Name}>] 执行失败: {ex}");
+                ExecutionFailed?.Invoke(this, ex);
+            }
             finally
             {
                 _isRunning = false;
                 RaiseCanExecuteChanged();
             }
         }
-
-        public event EventHandler? CanExecuteChanged;
 
         public void RaiseCanExecuteChanged()
         {

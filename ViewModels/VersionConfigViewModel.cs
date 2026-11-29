@@ -20,6 +20,7 @@ public partial class VersionConfigViewModel : ObservableObject
     [ObservableProperty] private string _gameName = "";
     [ObservableProperty] private bool _hasNameConflict;
     [ObservableProperty] private string _conflictMessage = "";
+    [ObservableProperty] private Avalonia.Media.Imaging.Bitmap? _previewIcon;
 
     public ObservableCollection<ModLoaderOption> Loaders { get; } = new();
 
@@ -33,8 +34,8 @@ public partial class VersionConfigViewModel : ObservableObject
 
         BuildLoaders();
         CheckNameConflict();
+        UpdatePreviewIcon();
 
-        // ★ 每个加载器选项的 SelectedVersion 变化时都要重算 GameName
         foreach (var l in Loaders)
             l.PropertyChanged += OnLoaderPropertyChanged;
 
@@ -45,7 +46,6 @@ public partial class VersionConfigViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(ModLoaderOption.SelectedVersion))
         {
-            // 只有当前选中的加载器变化了才需要更新
             if (sender is ModLoaderOption opt && opt.IsSelected)
                 UpdateDefaultGameName();
         }
@@ -97,30 +97,30 @@ public partial class VersionConfigViewModel : ObservableObject
             DisplayName = "原版",
             Description = "不安装模组加载器",
             IconBg = "#3D5A2C",
-            IconBitmap = IconLoader.Load("vanilla.png"),
+            IconBitmap = IconLoader.Load("Grass.png"),
             IsSelected = true,
             VersionsLoaded = true
         });
 
         TryAddLoader(ModLoaderType.Fabric, "Fabric",
             "支持选择 Fabric 版本并安装",
-            "#5A4633", "fabric.png", mcVer);
+            "#5A4633", "Fabric.png", mcVer);
 
         TryAddLoader(ModLoaderType.Forge, "Forge",
             "支持选择 Forge 版本并安装",
-            "#3A4145", "forge.png", mcVer);
+            "#3A4145", "Anvil.png", mcVer);
 
         TryAddLoader(ModLoaderType.NeoForge, "NeoForge",
             "支持选择 NeoForge 版本并安装",
-            "#5A2E0A", "neoforge.png", mcVer);
+            "#5A2E0A", "NeoForge.png", mcVer);
 
         TryAddLoader(ModLoaderType.Quilt, "Quilt",
             "支持选择 Quilt 版本并安装",
-            "#3F2F55", "quilt.png", mcVer);
+            "#3F2F55", "CommandBlock.png", mcVer);
 
         TryAddLoader(ModLoaderType.OptiFine, "OptiFine",
             "支持选择 OptiFine 版本并安装",
-            "#5A3D08", "optifine.png", mcVer);
+            "#5A3D08", "OptiFabric.png", mcVer);
     }
 
     private void TryAddLoader(ModLoaderType type, string name, string desc,
@@ -275,6 +275,16 @@ public partial class VersionConfigViewModel : ObservableObject
             l.IsSelected = (l == option);
 
         UpdateDefaultGameName();
+        UpdatePreviewIcon();
+    }
+
+    private void UpdatePreviewIcon()
+    {
+        var selected = Loaders.FirstOrDefault(l => l.IsSelected);
+
+        PreviewIcon = selected == null || selected.Type == ModLoaderType.None
+            ? _version.TypeIcon
+            : selected.IconBitmap;
     }
 
     private void UpdateDefaultGameName()
@@ -291,7 +301,6 @@ public partial class VersionConfigViewModel : ObservableObject
             var loaderName = selected.DisplayName.Replace(" ", "");
             GameName = $"{BaseVersion}-{loaderName}_{selected.SelectedVersion}";
         }
-        // ★ 如果版本还没加载完，保持原样，等加载完 propertyChanged 再更新
     }
 
     [RelayCommand]
@@ -310,13 +319,11 @@ public partial class VersionConfigViewModel : ObservableObject
             return;
         }
 
-        // ★ 最终校验：如果选了非原版加载器，GameName 不能等于 BaseVersion
         var finalName = string.IsNullOrWhiteSpace(GameName) ? BaseVersion : GameName;
         if (selected != null && selected.Type != ModLoaderType.None)
         {
             if (string.Equals(finalName, BaseVersion, StringComparison.OrdinalIgnoreCase))
             {
-                // 这种情况会导致覆盖原版目录，拒绝
                 return;
             }
         }

@@ -19,7 +19,6 @@ namespace NodePulse.Models
         [JsonPropertyName("minMemoryMB")]
         public int MinMemoryMB { get; set; } = 512;
 
-        /// <summary>内存模式："auto" 自动分配 / "manual" 手动指定</summary>
         [JsonPropertyName("memoryMode")]
         public string MemoryMode { get; set; } = "auto";
 
@@ -29,42 +28,44 @@ namespace NodePulse.Models
         [JsonPropertyName("minecraftFolder")]
         public string MinecraftFolder { get; set; } = "";
 
-        /// <summary>历史导入过的 Minecraft 文件夹列表（用于随时切换）</summary>
         [JsonPropertyName("minecraftFolders")]
         public List<string> MinecraftFolders { get; set; } = new();
 
-        /// <summary>界面语言</summary>
+        [JsonPropertyName("minecraftFolderNames")]
+        public Dictionary<string, string> MinecraftFolderNames { get; set; } = new();
+
         [JsonPropertyName("language")]
         public string Language { get; set; } = "zh_CN";
 
-        /// <summary>★ 游戏内语言代码（如 zh_CN / en_US / ja_JP）</summary>
         [JsonPropertyName("gameLanguage")]
         public string GameLanguage { get; set; } = "zh_CN";
 
         [JsonPropertyName("lastVersion")]
         public string LastVersion { get; set; } = "";
 
-        /// <summary>并发下载线程数（1-256）</summary>
         [JsonPropertyName("downloadThreadCount")]
         public int DownloadThreadCount { get; set; } = 64;
 
-        /// <summary>每个文件失败重试次数（1-5）</summary>
         [JsonPropertyName("downloadRetryCount")]
         public int DownloadRetryCount { get; set; } = 2;
 
-        /// <summary>下载限速（MB/s），0 表示不限</summary>
         [JsonPropertyName("limitDownloadSpeedMB")]
         public int LimitDownloadSpeedMB { get; set; } = 0;
 
-        /// <summary>主题："dark" 或 "light"</summary>
         [JsonPropertyName("theme")]
         public string Theme { get; set; } = "dark";
 
-        /// <summary>自定义下载页上次使用的保存目录</summary>
         [JsonPropertyName("customDownloadSaveDir")]
         public string CustomDownloadSaveDir { get; set; } = "";
 
-        // ============ 启动设置 ============
+        [JsonPropertyName("updateSource")]
+        public string UpdateSource { get; set; } = "auto";
+
+        [JsonPropertyName("firstRunComplete")]
+        public bool FirstRunComplete { get; set; } = false;
+
+        [JsonPropertyName("skipVersion")]
+        public string SkipVersion { get; set; } = "";
 
         [JsonPropertyName("checkFileIntegrity")]
         public bool CheckFileIntegrity { get; set; } = true;
@@ -80,6 +81,12 @@ namespace NodePulse.Models
 
         [JsonPropertyName("autoJoinServer")]
         public string AutoJoinServer { get; set; } = "";
+
+        [JsonPropertyName("windowWidth")]
+        public double WindowWidth { get; set; } = 1100;
+
+        [JsonPropertyName("windowHeight")]
+        public double WindowHeight { get; set; } = 720;
 
         private static readonly JsonSerializerOptions JsonOpts = new()
         {

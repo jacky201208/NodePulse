@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.ThemeDictionaries>
-        <!-- ==================== 深色主题 ==================== -->
+
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="AppWindowBackgroundBrush" Color="#1E1C30"/>
             <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#4A90E2"/>
@@ -32,11 +32,11 @@
             <SolidColorBrush x:Key="ToastBorderBrush" Color="#4A90E2"/>
             <SolidColorBrush x:Key="OverlayBackgroundBrush" Color="#222038"/>
 
-            <!-- ★ 实例图标方框背景（深色模式下深蓝） -->
             <SolidColorBrush x:Key="InstanceIconBoxBrush" Color="#1A3A5C"/>
+
+            <SolidColorBrush x:Key="ProgressTrackBrush" Color="#1B1A2E"/>
         </ResourceDictionary>
 
-        <!-- ==================== 浅色主题 ==================== -->
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="AppWindowBackgroundBrush" Color="#F5F6FA"/>
             <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#4A90E2"/>
@@ -67,12 +67,12 @@
             <SolidColorBrush x:Key="ToastBorderBrush" Color="#4A90E2"/>
             <SolidColorBrush x:Key="OverlayBackgroundBrush" Color="#F5F6FA"/>
 
-            <!-- ★ 实例图标方框背景（浅色模式下浅蓝） -->
             <SolidColorBrush x:Key="InstanceIconBoxBrush" Color="#D0E8FF"/>
+
+            <SolidColorBrush x:Key="ProgressTrackBrush" Color="#E4E7F0"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <!-- ★ 全局统一按钮渐变（与“启动游戏”按钮一致的蓝→青风格） -->
     <LinearGradientBrush x:Key="BtnGradientBrush" StartPoint="0%,0%" EndPoint="100%,0%">
         <GradientStop Color="#4A90E2" Offset="0"/>
         <GradientStop Color="#22D3EE" Offset="1"/>
@@ -82,7 +82,20 @@
         <GradientStop Color="#3EE4FF" Offset="1"/>
     </LinearGradientBrush>
 
-    <!-- ★ 危险操作按钮渐变（红→橘，用于清理缓存等警示性操作） -->
+    <!-- ★ 进度条蓝绿渐变 -->
+    <LinearGradientBrush x:Key="ProgressGradientBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+        <GradientStop Color="#3B82F6" Offset="0"/>
+        <GradientStop Color="#22D3EE" Offset="0.55"/>
+        <GradientStop Color="#2ECC71" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- ★ 品牌文字渐变（侧边栏 Logo 文字） -->
+    <LinearGradientBrush x:Key="BrandTextGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#4A90E2" Offset="0"/>
+        <GradientStop Color="#22D3EE" Offset="0.55"/>
+        <GradientStop Color="#2ECC71" Offset="1"/>
+    </LinearGradientBrush>
+
     <LinearGradientBrush x:Key="BtnDangerGradientBrush" StartPoint="0%,0%" EndPoint="100%,0%">
         <GradientStop Color="#E0553F" Offset="0"/>
         <GradientStop Color="#EF8E2C" Offset="1"/>

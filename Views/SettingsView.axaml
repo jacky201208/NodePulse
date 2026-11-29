@@ -105,9 +105,6 @@
             <Setter Property="IsVisible" Value="True"/>
         </Style>
 
-        <!-- ============================================================ -->
-        <!-- 模组列表样式 -->
-        <!-- ============================================================ -->
         <Style Selector="ListBox.modList">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -169,21 +166,58 @@
             <Setter Property="Margin" Value="0 0 8 0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
+
+        <Style Selector="Button.dialogGhost">
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.dialogGhost:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.dialogDanger">
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#E74C3C" Offset="0"/>
+                    <GradientStop Color="#F39C12" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
+        <Style Selector="Button.dialogDanger:pointerover">
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#F06050" Offset="0"/>
+                    <GradientStop Color="#FFB030" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
     </UserControl.Styles>
 
     <Grid Background="{DynamicResource AppWindowBackgroundBrush}">
         <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto">
 
             <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="0 0 0 12">
-                <Button Classes="backCircleBtn"
-                        Command="{Binding ReturnCommand}">
-                    <Border Width="20" Height="20" Background="White">
-                        <Border.OpacityMask>
-                            <ImageBrush Source="avares://NodePulse/Assets/Icons/back.png"
-                                        Stretch="Uniform"/>
-                        </Border.OpacityMask>
-                    </Border>
-                </Button>
+                <Button Classes="backIconBtn"
+                        Command="{Binding ReturnCommand}"/>
 
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"
@@ -209,8 +243,10 @@
                     Margin="0 0 0 12"
                     BorderBrush="{DynamicResource BorderPrimaryBrush}"
                     BorderThickness="1">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="TabScroll"
+                              HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Disabled"
+                              PointerWheelChanged="OnTabScrollPointerWheel">
                     <ItemsControl ItemsSource="{Binding Tabs}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -239,18 +275,11 @@
 
                         <Border Classes="card">
                             <Grid ColumnDefinitions="Auto,*">
-                                <Border Width="64" Height="64"
-                                        Background="{DynamicResource InstanceIconBoxBrush}"
-                                        CornerRadius="10"
-                                        Margin="0 0 14 0"
-                                        VerticalAlignment="Center"
-                                        ClipToBounds="True">
-                                    <Image Source="{Binding Instance.IconBitmap}"
-                                           Width="52" Height="52"
-                                           Stretch="UniformToFill"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"/>
-                                </Border>
+                                <Image Source="{Binding Instance.IconBitmap}"
+                                       Width="64" Height="64"
+                                       Margin="0 0 14 0"
+                                       VerticalAlignment="Center"
+                                       Stretch="UniformToFill"/>
 
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                                     <TextBlock Text="{Binding InstanceName}"
@@ -633,9 +662,6 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ======================================================== -->
-                <!-- 模组管理标签页 -->
-                <!-- ======================================================== -->
                 <ScrollViewer IsVisible="{Binding IsModsTab}"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="14">
@@ -928,5 +954,36 @@
             </Grid>
 
         </Grid>
+
+        <Border IsVisible="{Binding IsDeleteDialogOpen}"
+                Background="#66000000"
+                PointerPressed="OnDeleteDialogBackdropPressed">
+            <Border Width="460"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource SurfacePrimaryBrush}"
+                    CornerRadius="16" Padding="26 22"
+                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                    BorderThickness="1"
+                    BoxShadow="0 8 32 0 #40000000">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="删除实例"
+                               FontSize="22" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+
+                    <TextBlock Text="{Binding DeleteDialogMessage}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10"
+                                HorizontalAlignment="Right" Margin="0 4 0 0">
+                        <Button Classes="dialogGhost" Content="取消"
+                                Command="{Binding CancelDeleteCommand}"/>
+                        <Button Classes="dialogDanger" Content="删除"
+                                Command="{Binding ConfirmDeleteCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
 </UserControl>

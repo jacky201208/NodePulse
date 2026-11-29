@@ -14,11 +14,19 @@
         SystemDecorations="None"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"
-        ExtendClientAreaChromeHints="NoChrome">
+        ExtendClientAreaChromeHints="NoChrome"
+        RenderOptions.BitmapInterpolationMode="MediumQuality">
     <Window.Styles>
-        <!-- ============================================================ -->
-        <!-- 全局过渡                                                      -->
-        <!-- ============================================================ -->
+
+        <Style Selector="ContentControl.mainContent">
+            <Setter Property="Margin" Value="18"/>
+        </Style>
+        <Style Selector="ContentControl.mainContent.fullscreen">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style Selector="ContentControl.mainContent.flush">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
 
         <Style Selector="Button">
             <Setter Property="Transitions">
@@ -79,7 +87,6 @@
             </Setter>
         </Style>
 
-        <!-- 页面切换过渡 -->
         <Style Selector="ContentControl#MainContent">
             <Setter Property="Transitions">
                 <Transitions>
@@ -92,10 +99,6 @@
                 </Transitions>
             </Setter>
         </Style>
-
-        <!-- ============================================================ -->
-        <!-- 侧边栏导航按钮                                                -->
-        <!-- ============================================================ -->
 
         <Style Selector="Button.navBtn">
             <Setter Property="Height" Value="52"/>
@@ -131,10 +134,6 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <!-- ============================================================ -->
-        <!-- 标题栏按钮                                                    -->
-        <!-- ============================================================ -->
-
         <Style Selector="Button.titleBtn">
             <Setter Property="Width" Value="34"/>
             <Setter Property="Height" Value="34"/>
@@ -164,10 +163,6 @@
             <Setter Property="Stroke" Value="White"/>
         </Style>
 
-        <!-- ============================================================ -->
-        <!-- 下载任务按钮（外观已由全局取消按钮 cancelJobBtn 统一提供）       -->
-        <!-- ============================================================ -->
-
         <Style Selector="Button.expandBtn">
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
@@ -189,13 +184,158 @@
             <Setter Property="StrokeJoin" Value="Round"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="0:0:0.2"
+                                                   Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
         </Style>
+        <Style Selector="Button.expandBtn.expanded Path">
+            <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+        </Style>
+        <Style Selector="Button.expandBtn:pointerover Path">
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <Style Selector="Button.panelActionBtn">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{StaticResource BtnGradientBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.panelActionBtn:pointerover">
+            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+        </Style>
+
+        <Style Selector="Button.ghostDangerBtn">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="22 0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonDangerBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ButtonDangerBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.ghostDangerBtn:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ButtonDangerBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style Selector="TextBox.panelSearch">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Width" Value="220"/>
+            <Setter Property="Padding" Value="12 0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource TextBoxBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSecondaryBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+
+        <Style Selector="Border.jobCard">
+            <Setter Property="Background" Value="{DynamicResource SurfacePrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderPrimaryBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="18"/>
+            <Setter Property="Margin" Value="0 0 0 12"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+                    <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.jobCard:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BoxShadow" Value="0 6 16 0 #35000000"/>
+        </Style>
+
+        <Style Selector="Border.resizeGrip">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <Style Selector="Border.floatingBtn">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="IsHitTestVisible" Value="True"/>
+            <Setter Property="RenderTransform" Value="scale(1)"/>
+        </Style>
+        <Style Selector="Border.floatingBtn.animReady">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="0:0:0.22"
+                                                   Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.floatingBtn:pointerover">
+            <Setter Property="RenderTransform" Value="scale(1.06)"/>
+        </Style>
+        <Style Selector="Border.floatingBtn.pressed">
+            <Setter Property="RenderTransform" Value="scale(0.86)"/>
+        </Style>
+        <Style Selector="Border.floatingBtn.floatingHidden">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="RenderTransform" Value="scale(0.8)"/>
+        </Style>
+
+        <Style Selector="Border.downloadPanel">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="RenderTransformOrigin" Value="100%,100%"/>
+            <Setter Property="RenderTransform" Value="scale(0.94)"/>
+        </Style>
+        <Style Selector="Border.downloadPanel.animReady">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.24" Easing="CubicEaseOut"/>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="0:0:0.34"
+                                                   Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.downloadPanel.panelOpen">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="IsHitTestVisible" Value="True"/>
+            <Setter Property="RenderTransform" Value="scale(1)"/>
+        </Style>
+
     </Window.Styles>
 
-    <Border CornerRadius="12"
+    <Border x:Name="RootBorder"
+            CornerRadius="12"
             ClipToBounds="True"
             Background="{DynamicResource AppWindowBackgroundBrush}"
-            BoxShadow="0 8 24 0 #60000000">
+            BoxShadow="0 8 24 0 #60000000"
+            Opacity="0"
+            RenderTransform="scale(0.95)">
+        <Border.Transitions>
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.4" Easing="CubicEaseOut"/>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.4" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Border.Transitions>
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="42"/>
@@ -206,7 +346,6 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ============ 标题栏 ============ -->
             <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
                     Background="{DynamicResource TitleBarBackgroundBrush}"
                     CornerRadius="12,12,0,0"
@@ -230,17 +369,37 @@
                 </Grid>
             </Border>
 
-            <!-- ============ 侧边栏 ============ -->
             <Border Grid.Row="1" Grid.Column="0"
                     Background="{DynamicResource SidebarBackgroundBrush}"
                     CornerRadius="0,0,0,12"
                     Padding="10">
                 <Grid RowDefinitions="Auto,*,Auto">
-                    <!-- 顶部：主要功能 -->
+
                     <StackPanel Grid.Row="0" Spacing="6">
-                        <TextBlock Text="NodePulse" FontSize="26" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextLinkBrush}"
-                                   Margin="8 12 0 0"/>
+                        <Grid ColumnDefinitions="Auto,*" Margin="6 14 6 0">
+                            <Image Source="avares://NodePulse/Assets/Icons/Logo.png"
+                                   Width="40" Height="40"
+                                   Stretch="Uniform"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                                   VerticalAlignment="Center"/>
+
+                            <StackPanel Grid.Column="1"
+                                        Margin="11 0 0 0"
+                                        VerticalAlignment="Center"
+                                        Spacing="1">
+                                <TextBlock Text="NodePulse"
+                                           FontSize="22"
+                                           FontWeight="Bold"
+                                           LetterSpacing="0.4"
+                                           Foreground="{StaticResource BrandTextGradientBrush}"/>
+                                <TextBlock Text="MINECRAFT LAUNCHER"
+                                           FontSize="9"
+                                           FontWeight="SemiBold"
+                                           LetterSpacing="1.1"
+                                           Opacity="0.75"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </Grid>
                         <Separator Margin="4 8" Background="{DynamicResource SeparatorBrush}"/>
 
                         <Button x:Name="NavLaunch" Classes="navBtn">
@@ -370,7 +529,6 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- 底部：关于 -->
                     <StackPanel Grid.Row="2" Spacing="6">
                         <Separator Margin="4 8" Background="{DynamicResource SeparatorBrush}"/>
 
@@ -398,23 +556,28 @@
                 </Grid>
             </Border>
 
-            <!-- ============ 主内容区 ============ -->
-            <Grid Grid.Row="1" Grid.Column="1"
+            <Grid x:Name="ContentArea"
+                  Grid.Row="1" Grid.Column="1"
                   Background="{DynamicResource AppWindowBackgroundBrush}"
                   ClipToBounds="True">
-                <ContentControl x:Name="MainContent" Margin="18"/>
+                <ContentControl x:Name="MainContent"
+                                Classes="mainContent"
+                                Classes.fullscreen="{Binding IsContentFullscreen}"/>
 
                 <Border x:Name="FloatingProgressBtn"
+                        Classes="floatingBtn"
+                        Classes.floatingHidden="{Binding !ShowFloatingButton}"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Bottom"
                         Margin="0 0 16 16"
                         Width="52" Height="52"
                         CornerRadius="26"
                         Background="{DynamicResource AccentBrush}"
-                        IsVisible="{Binding ShowFloatingButton}"
                         BoxShadow="0 4 12 0 #50000000"
                         Cursor="Hand"
-                        PointerPressed="OnFloatingButtonPressed">
+                        PointerPressed="OnFloatingButtonPressed"
+                        PointerReleased="OnFloatingButtonReleased"
+                        PointerCaptureLost="OnFloatingButtonCaptureLost">
                     <Grid>
                         <Path Data="M 10,3 L 10,17 M 4,12 L 10,17 L 16,12 M 5,19 L 15,19"
                               Stroke="{DynamicResource TextOnAccentBrush}"
@@ -455,11 +618,12 @@
                 </Border>
             </Grid>
 
-            <!-- ============ 下载管理面板（全屏覆盖） ============ -->
-            <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+            <Border x:Name="DownloadPanel"
+                    Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                    Classes="downloadPanel"
+                    Classes.panelOpen="{Binding IsPanelOpen}"
                     Background="{DynamicResource OverlayBackgroundBrush}"
-                    CornerRadius="0,0,12,12"
-                    IsVisible="{Binding IsPanelOpen}">
+                    CornerRadius="0,0,12,12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -468,73 +632,55 @@
 
                     <Border Grid.Row="0"
                             Background="{DynamicResource SurfaceSecondaryBrush}"
-                            Padding="16 12">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="0,0,0,1"
+                            Padding="20 14">
+                        <Grid ColumnDefinitions="Auto,*,Auto,10,Auto">
 
-                            <Button Classes="backCircleBtn"
-                                    Command="{Binding ClosePanelCommand}">
-                                <Border Width="20" Height="20"
-                                        Background="White">
-                                    <Border.OpacityMask>
-                                        <ImageBrush Source="avares://NodePulse/Assets/Icons/back.png"
-                                                    Stretch="Uniform"/>
-                                    </Border.OpacityMask>
-                                </Border>
-                            </Button>
+                            <Button Classes="backIconBtn"
+                                    Command="{Binding ClosePanelCommand}"/>
 
-                            <TextBlock Grid.Column="1"
-                                       Text="下载管理" FontSize="22" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextLinkBrush}"
-                                       VerticalAlignment="Center"
-                                       Margin="16 0"/>
+                            <StackPanel Grid.Column="1"
+                                        Margin="14 0 0 0"
+                                        Spacing="3"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="下载管理"
+                                           FontSize="19"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding ActiveJobCount, StringFormat={}{0} 个任务进行中}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+
                             <TextBox Grid.Column="2"
+                                     Classes="panelSearch"
                                      Text="{Binding JobSearchText}"
                                      Watermark="搜索下载任务..."
-                                     Width="220" Height="32"
-                                     Background="{DynamicResource TextBoxBackgroundBrush}"
-                                     Foreground="{DynamicResource TextPrimaryBrush}"
-                                     BorderBrush="{DynamicResource BorderSecondaryBrush}"
-                                     CornerRadius="4"
                                      VerticalAlignment="Center"/>
-                            <Button Grid.Column="3"
+
+                            <Button Grid.Column="4"
+                                    Classes="panelActionBtn"
                                     Content="刷新"
-                                    Command="{Binding RefreshCommand}"
-                                    Height="32" Margin="8 0 0 0"
-                                    Background="{StaticResource BtnGradientBrush}"
-                                    Foreground="White"
-                                    CornerRadius="4"/>
+                                    Command="{Binding RefreshCommand}"/>
                         </Grid>
                     </Border>
 
-                    <ScrollViewer Grid.Row="1" Margin="16">
+                    <ScrollViewer Grid.Row="1" Margin="20 16 20 20">
                         <ItemsControl ItemsSource="{Binding FilteredJobs}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource SurfacePrimaryBrush}"
-                                            CornerRadius="8"
-                                            Padding="16"
-                                            Margin="0 0 0 12"
-                                            BorderBrush="{DynamicResource BorderPrimaryBrush}"
-                                            BorderThickness="1">
+                                    <Border Classes="jobCard">
                                         <Grid RowDefinitions="Auto,Auto">
                                             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
 
-                                                <Border Width="48" Height="48"
-                                                        CornerRadius="8"
-                                                        Background="{DynamicResource InstanceIconBoxBrush}"
-                                                        Margin="0 0 12 0"
-                                                        VerticalAlignment="Center"
-                                                        ClipToBounds="True">
-                                                    <Border Width="{Binding IconSize}"
-                                                            Height="{Binding IconSize}"
-                                                            CornerRadius="6"
-                                                            ClipToBounds="True"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center">
-                                                        <Image Source="{Binding IconBitmap}"
-                                                               Stretch="UniformToFill"/>
-                                                    </Border>
-                                                </Border>
+                                                <Image Grid.Column="0"
+                                                       Width="48" Height="48"
+                                                       Margin="0 0 12 0"
+                                                       VerticalAlignment="Center"
+                                                       Source="{Binding IconBitmap}"
+                                                       Stretch="UniformToFill"
+                                                       IsVisible="{Binding HasIcon}"/>
 
                                                 <StackPanel Grid.Column="1"
                                                             VerticalAlignment="Center"
@@ -545,8 +691,8 @@
                                                                    FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
                                                         <Border Background="{DynamicResource SurfaceSecondaryBrush}"
-                                                                CornerRadius="3"
-                                                                Padding="6 1"
+                                                                CornerRadius="5"
+                                                                Padding="7 2"
                                                                 VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding VersionType}"
                                                                        FontSize="10"
@@ -563,27 +709,29 @@
                                                     </StackPanel>
                                                 </StackPanel>
 
-                                                <StackPanel Grid.Column="2"
-                                                            Orientation="Horizontal"
-                                                            Spacing="8"
-                                                            VerticalAlignment="Center"
-                                                            Margin="12 0">
-                                                    <Ellipse Width="10" Height="10"
-                                                             Fill="{Binding StateColor}"
-                                                             VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding TotalPercent, StringFormat={}{0:F0}%}"
-                                                               FontSize="14"
-                                                               Foreground="{DynamicResource TextPrimaryBrush}"
-                                                               VerticalAlignment="Center"
-                                                               MinWidth="36"/>
-                                                </StackPanel>
+                                                <Border Grid.Column="2"
+                                                        Background="{DynamicResource TextBoxBackgroundBrush}"
+                                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="9"
+                                                        Padding="12 5"
+                                                        Margin="12 0"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayPercent, StringFormat={}{0:F0}%}"
+                                                               FontSize="15"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource ProgressGradientBrush}"
+                                                               VerticalAlignment="Center"/>
+                                                </Border>
 
                                                 <Button Grid.Column="3"
                                                         Classes="expandBtn"
+                                                        Classes.expanded="{Binding IsExpanded}"
                                                         Command="{Binding $parent[Window].DataContext.ToggleExpandCommand}"
                                                         CommandParameter="{Binding}">
                                                     <Path Data="M 0,0 L 6,6 L 12,0"
                                                           Width="12" Height="7"
+                                                          RenderTransformOrigin="50%,50%"
                                                           Stretch="None"/>
                                                 </Button>
                                             </Grid>
@@ -593,86 +741,79 @@
                                                         Margin="0 14 0 0"
                                                         IsVisible="{Binding IsExpanded}">
 
-                                                <StackPanel Spacing="6">
+                                                <StackPanel Spacing="8">
                                                     <Grid ColumnDefinitions="*,Auto">
                                                         <TextBlock Text="总进度"
-                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                   Foreground="{DynamicResource TextMutedBrush}"
                                                                    FontSize="12"/>
                                                         <TextBlock Grid.Column="1"
-                                                                   Text="{Binding TotalPercent, StringFormat={}{0:F1}%}"
+                                                                   Text="{Binding DisplayPercent, StringFormat={}{0:F1}%}"
                                                                    FontSize="12"
                                                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                                                    FontWeight="SemiBold"/>
                                                     </Grid>
-                                                    <ProgressBar Value="{Binding TotalPercent}"
-                                                                 Height="6"
-                                                                 Background="{DynamicResource SurfaceSecondaryBrush}"
-                                                                 Foreground="{DynamicResource ButtonSuccessBrush}"/>
+                                                    <ProgressBar Classes="gradientBar"
+                                                                 Value="{Binding DisplayPercent}"
+                                                                 Maximum="100"/>
                                                 </StackPanel>
 
                                                 <Border Background="{DynamicResource TextBoxBackgroundBrush}"
-                                                        CornerRadius="6"
-                                                        Padding="14 12"
+                                                        CornerRadius="10"
+                                                        Padding="16 12"
                                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                         BorderThickness="1">
-                                                    <Grid ColumnDefinitions="Auto,*"
-                                                          RowDefinitions="Auto,Auto,Auto">
+                                                    <Grid ColumnDefinitions="*,*,*">
 
-                                                        <TextBlock Grid.Row="0" Grid.Column="0"
-                                                                   Text="下载速度"
-                                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                                   FontSize="12"
-                                                                   Width="72"
-                                                                   VerticalAlignment="Center"/>
-                                                        <TextBlock Grid.Row="0" Grid.Column="1"
-                                                                   Text="{Binding SpeedText}"
-                                                                   Foreground="{DynamicResource AccentBrush}"
-                                                                   FontSize="13"
-                                                                   FontWeight="SemiBold"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   VerticalAlignment="Center"/>
+                                                        <StackPanel Grid.Column="0"
+                                                                    Spacing="4"
+                                                                    Margin="0 0 12 0">
+                                                            <TextBlock Text="下载速度"
+                                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                                       FontSize="11"/>
+                                                            <TextBlock Text="{Binding SpeedText}"
+                                                                       Foreground="{DynamicResource AccentBrush}"
+                                                                       FontSize="13"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
 
-                                                        <TextBlock Grid.Row="1" Grid.Column="0"
-                                                                   Text="当前阶段"
-                                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                                   FontSize="12"
-                                                                   Margin="0 8 0 0"
-                                                                   VerticalAlignment="Center"/>
-                                                        <TextBlock Grid.Row="1" Grid.Column="1"
-                                                                   Text="{Binding Stage}"
-                                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                   FontSize="12"
-                                                                   Margin="0 8 0 0"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   VerticalAlignment="Center"/>
-
-                                                        <TextBlock Grid.Row="2" Grid.Column="0"
-                                                                   Text="剩余文件"
-                                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                                   FontSize="12"
-                                                                   Margin="0 8 0 0"
-                                                                   VerticalAlignment="Center"/>
-                                                        <StackPanel Grid.Row="2" Grid.Column="1"
-                                                                    Orientation="Horizontal"
-                                                                    Spacing="8"
-                                                                    Margin="0 8 0 0"
-                                                                    VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding FilesRemainingAllText}"
+                                                        <StackPanel Grid.Column="1"
+                                                                    Spacing="4"
+                                                                    Margin="0 0 12 0">
+                                                            <TextBlock Text="当前阶段"
+                                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                                       FontSize="11"/>
+                                                            <TextBlock Text="{Binding Stage}"
                                                                        Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                       FontSize="12"
-                                                                       FontWeight="SemiBold"/>
-                                                            <TextBlock Text="{Binding FilesDoneAll, StringFormat={}(已完成 {0}}"
+                                                                       FontSize="13"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+
+                                                        <StackPanel Grid.Column="2" Spacing="4">
+                                                            <TextBlock Text="剩余文件"
                                                                        Foreground="{DynamicResource TextMutedBrush}"
                                                                        FontSize="11"/>
-                                                            <TextBlock Text="{Binding FilesTotalAll, StringFormat={}/ {0})}"
-                                                                       Foreground="{DynamicResource TextMutedBrush}"
-                                                                       FontSize="11"/>
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <TextBlock Text="{Binding FilesRemainingAllText}"
+                                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                                           FontSize="13"
+                                                                           FontWeight="SemiBold"/>
+                                                                <TextBlock Text="{Binding FilesDoneAll, StringFormat={}(已完成 {0}}"
+                                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                                           FontSize="11"
+                                                                           VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding FilesTotalAll, StringFormat={}/ {0})}"
+                                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                                           FontSize="11"
+                                                                           VerticalAlignment="Center"/>
+                                                            </StackPanel>
                                                         </StackPanel>
                                                     </Grid>
                                                 </Border>
 
-                                                <Button Classes="cancelJobBtn"
-                                                        Content="取消"
+                                                <Button Classes="ghostDangerBtn"
+                                                        Content="取消任务"
+                                                        HorizontalAlignment="Left"
                                                         Command="{Binding $parent[Window].DataContext.CancelJobCommand}"
                                                         CommandParameter="{Binding}"
                                                         IsVisible="{Binding ShowCancel}"/>
@@ -684,17 +825,53 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <TextBlock Grid.Row="1"
-                               Text="暂无下载任务"
-                               FontSize="14"
-                               Foreground="{DynamicResource TextMutedBrush}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding !HasJobs}"/>
+                    <StackPanel Grid.Row="1"
+                                Spacing="10"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding !HasJobs}">
+                        <Border Width="64" Height="64"
+                                CornerRadius="16"
+                                Background="{DynamicResource TextBoxBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                HorizontalAlignment="Center">
+                            <controls:EmojiIcon IconSource="avares://NodePulse/Assets/Icons/Emoji/arrow-down.png"
+                                                IconSize="28"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="暂无下载任务"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="在资源页选择版本后开始下载"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
                 </Grid>
             </Border>
 
-            <!-- ============ Toast 提示 ============ -->
+            <Panel x:Name="ConfigOverlay"
+                   Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                   IsVisible="{Binding IsConfiguring}"
+                   Opacity="0"
+                   RenderTransform="translateX(56px)">
+                <Panel.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Opacity"
+                                          Duration="0:0:0.3"
+                                          Easing="CubicEaseOut"/>
+                        <TransformOperationsTransition Property="RenderTransform"
+                                                       Duration="0:0:0.42"
+                                                       Easing="CubicEaseOut"/>
+                    </Transitions>
+                </Panel.Transitions>
+                <views:VersionConfigView DataContext="{Binding Config}"/>
+            </Panel>
+
             <Border x:Name="ToastHost"
                     Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
                     HorizontalAlignment="Left"
@@ -728,6 +905,47 @@
                                VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
+
+            <Grid x:Name="ResizeGrips"
+                  Grid.RowSpan="2"
+                  Grid.ColumnSpan="2">
+                <Border Classes="resizeGrip" Tag="North"
+                        Height="6" VerticalAlignment="Top"
+                        Cursor="SizeNorthSouth"
+                        PointerPressed="OnResizeGripPressed"/>
+                <Border Classes="resizeGrip" Tag="South"
+                        Height="6" VerticalAlignment="Bottom"
+                        Cursor="SizeNorthSouth"
+                        PointerPressed="OnResizeGripPressed"/>
+                <Border Classes="resizeGrip" Tag="West"
+                        Width="6" HorizontalAlignment="Left"
+                        Cursor="SizeWestEast"
+                        PointerPressed="OnResizeGripPressed"/>
+                <Border Classes="resizeGrip" Tag="East"
+                        Width="6" HorizontalAlignment="Right"
+                        Cursor="SizeWestEast"
+                        PointerPressed="OnResizeGripPressed"/>
+                <Border Classes="resizeGrip" Tag="NorthWest"
+                        Width="16" Height="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Top"
+                        Cursor="TopLeftCorner"
+                        PointerPressed="OnResizeGripPressed"/>
+                <Border Classes="resizeGrip" Tag="NorthEast"
+                        Width="16" Height="16"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Cursor="TopRightCorner"
+                        PointerPressed="OnResizeGripPressed"/>
+                <Border Classes="resizeGrip" Tag="SouthWest"
+                        Width="16" Height="16"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                        Cursor="BottomLeftCorner"
+                        PointerPressed="OnResizeGripPressed"/>
+                <Border Classes="resizeGrip" Tag="SouthEast"
+                        Width="16" Height="16"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        Cursor="BottomRightCorner"
+                        PointerPressed="OnResizeGripPressed"/>
+            </Grid>
         </Grid>
     </Border>
 </Window>

@@ -19,7 +19,15 @@ namespace NodePulse.Services
 {
     public static class VersionDownloader
     {
-        public static bool UseMirror { get; set; } = false;
+        public static bool UseMirror
+        {
+            get
+            {
+                try { return GlobalSettings.Load().UseMirror; }
+                catch { return false; }
+            }
+            set => GlobalSettings.Load().UseMirror = value;
+        }
 
         private static int _cachedThreadCount = -1;
         private static DateTime _threadCountCacheTime = DateTime.MinValue;
@@ -66,10 +74,6 @@ namespace NodePulse.Services
         private const int ChunkedMaxChunks = 16;
         private const int ChunkedMaxConcurrency = 8;
         private const int ChunkedChunkRetry = 3;
-
-        // ================================================================
-        // DNS + 连接
-        // ================================================================
 
         private class DnsEntry
         {
@@ -168,6 +172,53 @@ namespace NodePulse.Services
         private static DateTime _lastGlobalByteTime = DateTime.UtcNow;
         private static bool _stalled = false;
 
+        private static readonly object _speedLock = new();
+        private static long _speedWindowBytes;
+        private static DateTime _speedWindowStart = DateTime.UtcNow;
+        private static readonly TimeSpan SpeedWindowDuration = TimeSpan.FromSeconds(1);
+
+        private static int GetSpeedLimitBytesPerSecond()
+        {
+            try
+            {
+                var mb = GlobalSettings.Load().LimitDownloadSpeedMB;
+                return mb > 0 ? mb * 1024 * 1024 : 0;
+            }
+            catch { return 0; }
+        }
+
+        private static async Task ThrottleBandwidthAsync(long deltaBytes)
+        {
+            var limitBytesPerSec = GetSpeedLimitBytesPerSecond();
+            if (limitBytesPerSec <= 0) return;
+
+            DateTime now;
+            long windowBytes;
+            DateTime windowStart;
+
+            lock (_speedLock)
+            {
+                now = DateTime.UtcNow;
+                if ((now - _speedWindowStart) >= SpeedWindowDuration)
+                {
+                    _speedWindowBytes = 0;
+                    _speedWindowStart = now;
+                }
+                _speedWindowBytes += deltaBytes;
+                windowBytes = _speedWindowBytes;
+                windowStart = _speedWindowStart;
+            }
+
+            if (windowBytes >= limitBytesPerSec)
+            {
+                var elapsed = now - windowStart;
+                var targetMs = (double)windowBytes / limitBytesPerSec * 1000.0;
+                var delayMs = (int)(targetMs - elapsed.TotalMilliseconds);
+                if (delayMs > 0)
+                    await Task.Delay(Math.Min(delayMs, 1000));
+            }
+        }
+
         static VersionDownloader()
         {
             _ = Task.Run(async () =>
@@ -220,10 +271,6 @@ namespace NodePulse.Services
                     await Task.Delay(wait);
             }
         }
-
-        // ================================================================
-        // 版本清单
-        // ================================================================
 
         public static async Task<List<VersionInfo>> GetVersionListAsync()
         {
@@ -310,6 +357,34 @@ namespace NodePulse.Services
             return json;
         }
 
+        public static async Task CreateVanillaInstanceAsync(string mcVersion, string instanceName)
+        {
+            var list = await GetVersionListAsync();
+            var entry = list.FirstOrDefault(v => v.Id == mcVersion);
+
+            if (entry == null || string.IsNullOrEmpty(entry.Url))
+                throw new Exception($"版本清单中找不到原版 {mcVersion}");
+
+            var json = await GetStringWithFallback(entry.Url);
+
+            var root = JsonNode.Parse(json)?.AsObject()
+                ?? throw new Exception("原版 JSON 解析失败");
+
+            root["id"] = instanceName;
+
+            var targetDir = Path.Combine(
+                VersionScanner.MinecraftFolder, "versions", instanceName);
+            Directory.CreateDirectory(targetDir);
+
+            var targetFile = Path.Combine(targetDir, instanceName + ".json");
+            File.WriteAllText(targetFile,
+                root.ToJsonString(new System.Text.Json.JsonSerializerOptions
+                {
+                    WriteIndented = true
+                }),
+                Encoding.UTF8);
+        }
+
         public static string ToMirrorUrl(string officialUrl)
         {
             if (string.IsNullOrEmpty(officialUrl)) return officialUrl;
@@ -344,9 +419,38 @@ namespace NodePulse.Services
             }
         }
 
-        // ================================================================
-        // 校验是否是干净的原版 JSON
-        // ================================================================
+        private static async Task<string> GetStringWithMirrorFirst(string officialUrl)
+        {
+            if (UseMirror)
+            {
+                var mirror = ToMirrorUrl(officialUrl);
+                if (mirror != officialUrl)
+                {
+                    try
+                    {
+                        return await _http.GetStringAsync(mirror);
+                    }
+                    catch { }
+                }
+            }
+
+            return await _http.GetStringAsync(officialUrl);
+        }
+
+        private static int ParseJavaMajorFromName(string? versionName)
+        {
+            if (string.IsNullOrWhiteSpace(versionName)) return 0;
+
+            var text = versionName.Trim();
+            if (text.StartsWith("1."))
+            {
+                var parts = text.Substring(2).Split('.');
+                return parts.Length > 0 && int.TryParse(parts[0], out var m) ? m : 0;
+            }
+
+            var parts2 = text.Split('.');
+            return parts2.Length > 0 && int.TryParse(parts2[0], out var v) ? v : 0;
+        }
 
         private static bool IsCleanVanillaJson(string json, string expectedId)
         {
@@ -376,10 +480,6 @@ namespace NodePulse.Services
             }
             catch { return false; }
         }
-
-        // ================================================================
-        // 阶段 2
-        // ================================================================
 
         public static async Task DownloadFullVersionAsync(
             VersionInfo version,
@@ -637,10 +737,6 @@ namespace NodePulse.Services
             catch { return ("", ""); }
         }
 
-        // ================================================================
-        // 阶段 3：assets
-        // ================================================================
-
         public static async Task DownloadAssetsAsync(
             VersionInfo version,
             IProgress<DownloadProgress>? progress)
@@ -738,28 +834,79 @@ namespace NodePulse.Services
             await RunDownloadTasksAsync(uniqueTasks, ThreadCount, progress, "assets");
         }
 
-        // ================================================================
-        // 阶段 4：Java 运行时
-        // ================================================================
+        public static JavaInfo? FindInstalledJava(int majorVersion, int maxMajor = 0)
+        {
+            try
+            {
+                var all = JavaInfo.ScanAll();
+                var found = JavaInfo.PickBest(all, majorVersion, maxMajor);
+                if (found is null || found.MajorVersion < majorVersion) return null;
+                return found;
+            }
+            catch { return null; }
+        }
+
+        public static async Task<JavaInfo> EnsureJavaRuntimeAsync(
+            int majorVersion,
+            IProgress<DownloadProgress>? progress = null,
+            string? preferredComponent = null,
+            int maxMajor = 0)
+        {
+            var installed = FindInstalledJava(majorVersion, maxMajor);
+            if (installed is not null)
+            {
+                progress?.Report(new DownloadProgress
+                {
+                    Stage = "检查 Java 运行时",
+                    CurrentFile = $"已检测到 Java {installed.MajorVersion}，无需下载"
+                });
+                return installed;
+            }
+
+            progress?.Report(new DownloadProgress
+            {
+                Stage = "下载 Java 运行时",
+                CurrentFile = $"本机缺少 Java {majorVersion}，开始自动下载..."
+            });
+
+            await DownloadJavaRuntimeAsync(majorVersion, progress, preferredComponent);
+
+            JavaInfo.ClearCache();
+
+            var refreshed = JavaInfo.ScanAll(forceRefresh: true);
+            var found = JavaInfo.PickBest(refreshed, majorVersion, maxMajor);
+            if (found is null || found.MajorVersion < majorVersion)
+                throw new Exception(
+                    $"Java {majorVersion} 运行时下载完成，但未能注册到 Java 列表");
+
+            progress?.Report(new DownloadProgress
+            {
+                Stage = "下载 Java 运行时",
+                CurrentFile = $"Java {found.MajorVersion} 运行时已就绪"
+            });
+
+            return found;
+        }
 
         public static async Task DownloadJavaRuntimeAsync(
             int majorVersion,
-            IProgress<DownloadProgress>? progress)
+            IProgress<DownloadProgress>? progress,
+            string? preferredComponent = null)
         {
             var mcFolder = VersionScanner.MinecraftFolder;
             var runtimeDir = Path.Combine(mcFolder, "runtime");
             Directory.CreateDirectory(runtimeDir);
 
             const string javaManifestUrl =
-                "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
+                "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
 
             progress?.Report(new DownloadProgress
             {
                 Stage = "下载 Java 运行时",
-                CurrentFile = "Java 运行时清单"
+                CurrentFile = $"正在获取 Java {majorVersion} 运行时清单..."
             });
 
-            var manifestJson = await GetStringWithFallback(javaManifestUrl);
+            var manifestJson = await GetStringWithMirrorFirst(javaManifestUrl);
             var manifest = JsonNode.Parse(manifestJson)!.AsObject();
 
             var platformKey = PlatformHelper.JavaRuntimePlatformKey;
@@ -769,41 +916,72 @@ namespace NodePulse.Services
 
             var candidates = majorVersion switch
             {
-                <= 8  => new[] { "jre-legacy" },
+                <= 8  => new[] { "jre-legacy", "java-runtime-gamma" },
                 <= 16 => new[] { "java-runtime-alpha", "java-runtime-beta", "java-runtime-gamma" },
-                <= 17 => new[] { "java-runtime-gamma", "java-runtime-gamma-snapshot" },
-                <= 21 => new[] { "java-runtime-delta", "java-runtime-epsilon", "java-runtime-gamma" },
+                <= 17 => new[] { "java-runtime-gamma", "java-runtime-gamma-snapshot", "java-runtime-delta" },
+                <= 21 => new[] { "java-runtime-delta", "java-runtime-gamma", "java-runtime-epsilon" },
                 _     => new[] { "java-runtime-epsilon", "java-runtime-delta", "java-runtime-gamma" }
             };
 
-            JsonArray? componentArr = null;
+            var searchOrder = new List<string>();
+            if (!string.IsNullOrWhiteSpace(preferredComponent))
+                searchOrder.Add(preferredComponent.Trim());
+            foreach (var c in candidates)
+                if (!searchOrder.Contains(c)) searchOrder.Add(c);
+
+            JsonObject? chosenEntry = null;
             string? chosenComponent = null;
 
-            foreach (var c in candidates)
+            foreach (var c in searchOrder)
             {
-                if (platformObj[c] is JsonArray arr && arr.Count > 0)
+                var arr = platformObj[c] as JsonArray;
+                if (arr is null || arr.Count == 0) continue;
+
+                foreach (var node in arr)
                 {
-                    componentArr = arr;
-                    chosenComponent = c;
-                    break;
+                    var entry = node?.AsObject();
+                    if (entry is null) continue;
+
+                    var name = entry["version"]?["name"]?.GetValue<string>();
+                    if (ParseJavaMajorFromName(name) == majorVersion)
+                    {
+                        chosenEntry = entry;
+                        chosenComponent = c;
+                        break;
+                    }
+                }
+
+                if (chosenEntry != null) break;
+            }
+
+            if (chosenEntry is null)
+            {
+                foreach (var c in searchOrder)
+                {
+                    var arr = platformObj[c] as JsonArray;
+                    if (arr is not null && arr.Count > 0)
+                    {
+                        chosenEntry = arr[0]?.AsObject();
+                        chosenComponent = c;
+                        break;
+                    }
                 }
             }
 
-            if (componentArr is null || chosenComponent is null)
+            if (chosenEntry is null || chosenComponent is null)
                 throw new Exception($"Mojang 清单里找不到 Java {majorVersion} 的 {platformKey} 版本");
 
-            var firstEntry = componentArr[0]!.AsObject();
-            var manifestEntryUrl = firstEntry["manifest"]?["url"]?.GetValue<string>();
+            var manifestEntryUrl = chosenEntry["manifest"]?["url"]?.GetValue<string>();
             if (string.IsNullOrEmpty(manifestEntryUrl))
                 throw new Exception("Java 清单里没有 manifest.url");
 
             progress?.Report(new DownloadProgress
             {
                 Stage = "下载 Java 运行时",
-                CurrentFile = "Java 运行时文件清单"
+                CurrentFile = $"正在获取 {chosenComponent} 文件清单..."
             });
 
-            var runtimeJson = await GetStringWithFallback(manifestEntryUrl);
+            var runtimeJson = await GetStringWithMirrorFirst(manifestEntryUrl);
             var runtimeRoot = JsonNode.Parse(runtimeJson)!.AsObject();
             var files = runtimeRoot["files"]?.AsObject();
             if (files is null) throw new Exception("Java 运行时文件清单为空");
@@ -894,6 +1072,34 @@ namespace NodePulse.Services
                 }
                 catch { }
             }
+
+            RegisterDownloadedRuntime(targetDir, progress);
+        }
+
+        private static void RegisterDownloadedRuntime(
+            string runtimeDir,
+            IProgress<DownloadProgress>? progress)
+        {
+            try
+            {
+                var javaExe = Path.Combine(runtimeDir, "bin",
+                    PlatformHelper.GetJavaExecutableName());
+                if (!File.Exists(javaExe))
+                    javaExe = Path.Combine(runtimeDir, "bin", "java.exe");
+                if (!File.Exists(javaExe)) return;
+
+                var info = JavaInfo.Probe(javaExe);
+                if (info == null) return;
+
+                JavaInfo.AppendToCache(info);
+
+                progress?.Report(new DownloadProgress
+                {
+                    Stage = "下载 Java 运行时",
+                    CurrentFile = $"Java {info.MajorVersion} 已就绪"
+                });
+            }
+            catch { }
         }
 
         private static void ExtractXz(string xzFile, string outFile)
@@ -963,38 +1169,25 @@ namespace NodePulse.Services
             }
 
             var root = JsonNode.Parse(json)!.AsObject();
-            int javaMajor = root["javaVersion"]?["majorVersion"]?.GetValue<int>() ?? 8;
+            int javaMajor = root["javaVersion"]?["majorVersion"]?.GetValue<int>() ?? 0;
+            if (javaMajor <= 0)
+                javaMajor = JavaRequirementHelper.GetRequiredJavaFor(version.Id);
 
-            bool hasSuitableJava = false;
+            var javaComponent = root["javaVersion"]?["component"]?.GetValue<string>();
+            int javaMin = JavaRequirementHelper.GetMinJavaFor(version.Id, javaMajor);
+            int javaMax = JavaRequirementHelper.GetMaxJavaFor(version.Id, javaMajor);
+
             try
             {
-                var allJava = JavaInfo.ScanAll();
-                hasSuitableJava = allJava.Any(j => j.MajorVersion >= javaMajor);
+                await EnsureJavaRuntimeAsync(javaMin, progress, javaComponent, javaMax);
             }
-            catch { }
-
-            if (hasSuitableJava)
+            catch (Exception ex)
             {
                 progress?.Report(new DownloadProgress
                 {
-                    Stage = "检查游戏环境",
-                    CurrentFile = $"已检测到 Java {javaMajor}+，跳过 Java 运行时下载"
+                    Stage = "下载 Java 运行时",
+                    CurrentFile = "Java 下载失败：" + ex.Message
                 });
-            }
-            else
-            {
-                try
-                {
-                    await DownloadJavaRuntimeAsync(javaMajor, progress);
-                }
-                catch (Exception ex)
-                {
-                    progress?.Report(new DownloadProgress
-                    {
-                        Stage = "下载 Java 运行时",
-                        CurrentFile = "Java 下载失败：" + ex.Message
-                    });
-                }
             }
 
             await DownloadFullVersionAsync(version, progress);
@@ -1008,10 +1201,6 @@ namespace NodePulse.Services
         {
             await RunDownloadTasksAsync(tasks, ThreadCount, progress, stageName);
         }
-
-        // ================================================================
-        // 批量下载
-        // ================================================================
 
         private const int TotalRounds = 4;
 
@@ -1466,6 +1655,7 @@ namespace NodePulse.Services
                             handle, buffer.AsMemory(0, n), offset, cts.Token);
                         offset += n;
                         reportDelta(n);
+                        await ThrottleBandwidthAsync(n);
                     }
 
                     if (offset >= end + 1)
@@ -1578,6 +1768,7 @@ namespace NodePulse.Services
 
                                 onProgress?.Invoke(readBytes,
                                     totalBytes > 0 ? totalBytes : readBytes);
+                                await ThrottleBandwidthAsync(n);
                             }
                             await dst.FlushAsync(cts.Token);
                         }
@@ -1703,18 +1894,75 @@ namespace NodePulse.Services
         }
     }
 
-    // ============ 数据模型 ============
-
     public class VersionInfo
     {
+        private static readonly string[] AprilFoolsMarkers =
+        {
+            "oneblockatatime",
+            "shareware",
+            "potato",
+            "craftmine",
+            "a_or_b",
+            "infinite",
+            "∞",
+            "rv-pre",
+            "15w14a",
+            "love-and-hugs"
+        };
+
+        public static bool HasAprilFoolsMarker(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            var lower = text.ToLowerInvariant();
+            return AprilFoolsMarkers.Any(m => lower.Contains(m));
+        }
+
         public string Id { get; set; } = "";
         public string Type { get; set; } = "";
         public string Url { get; set; } = "";
         public string ReleaseTime { get; set; } = "";
 
-        public bool IsRelease => Type == "release";
-        public string TypeBadgeText => IsRelease ? "正式版" : "快照";
-        public string TypeBadgeColor => IsRelease ? "#4CAF50" : "#FF9800";
+        public bool IsRelease => Type.Equals("release", StringComparison.OrdinalIgnoreCase);
+
+        public bool IsOld =>
+            Type.Equals("old_alpha", StringComparison.OrdinalIgnoreCase) ||
+            Type.Equals("old_beta", StringComparison.OrdinalIgnoreCase);
+
+        public bool IsAprilFools => HasAprilFoolsMarker(Id);
+
+        public string TypeBadgeText => IsAprilFools ? "愚人节版"
+            : IsOld ? "远古版"
+            : IsRelease ? "正式版"
+            : "预览版";
+
+        public string TypeBadgeColor => IsAprilFools ? "#9C27B0"
+            : IsOld ? "#607D8B"
+            : IsRelease ? "#4CAF50"
+            : "#FF9800";
+
+        public string TypeIconFile => IsAprilFools ? "GoldBlock.png"
+            : IsOld ? "CobbleStone.png"
+            : IsRelease ? "Grass.png"
+            : "CommandBlock.png";
+
+        private static readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap?> TypeIconCache = new();
+
+        public Avalonia.Media.Imaging.Bitmap? TypeIcon
+        {
+            get
+            {
+                var file = TypeIconFile;
+                lock (TypeIconCache)
+                {
+                    if (TypeIconCache.TryGetValue(file, out var cached))
+                        return cached;
+
+                    var bitmap = IconLoader.Load(file);
+                    TypeIconCache[file] = bitmap;
+                    return bitmap;
+                }
+            }
+        }
 
         public string DisplayTime
         {
@@ -1742,8 +1990,10 @@ namespace NodePulse.Services
         public int Total { get; set; }
         public double Percent => Total == 0 ? 0 : (double)Done / Total * 100;
 
-        /// <summary>★ 大阶段名（可选）。设置后 UI 的"当前阶段"会用它更新</summary>
         public string? Stage { get; set; }
+
+        public double StagePercentStart { get; set; }
+        public double StagePercentEnd { get; set; }
 
         public List<DownloadTaskProgress> ActiveTasks { get; set; } = new();
         public long TotalDownloadedBytes { get; set; }

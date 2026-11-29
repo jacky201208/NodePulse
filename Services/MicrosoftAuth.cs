@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -8,13 +9,20 @@ using System.Text.Json.Nodes;
 
 namespace NodePulse.Services
 {
-    /// <summary>微软正版账户 OAuth 设备码登录。</summary>
     public static partial class MicrosoftAuth
     {
-        /// <summary>
-        /// 微软正版登录所需的 Azure 应用 Client ID。
-        /// 优先级：环境变量 NODEPULSE_AZURE_CLIENT_ID > 本地 secrets.json > 空字符串。
-        /// </summary>
+        private const string DefaultClientId =
+            "aab32d8a-26a0-4cd7-aa4e-8b01f706a5ad";
+
+        private static string _overrideClientId = DefaultClientId;
+
+        public static void Configure(string? clientId)
+        {
+            _overrideClientId = string.IsNullOrWhiteSpace(clientId)
+                ? DefaultClientId
+                : clientId.Trim();
+        }
+
         public static string ClientId
         {
             get
@@ -23,21 +31,10 @@ namespace NodePulse.Services
                 if (!string.IsNullOrWhiteSpace(env))
                     return env;
 
-                try
-                {
-                    var secretsPath = Path.Combine(AppContext.BaseDirectory, "secrets.json");
-                    if (File.Exists(secretsPath))
-                    {
-                        var json = File.ReadAllText(secretsPath);
-                        var node = JsonNode.Parse(json);
-                        var id = node?["azure_client_id"]?.GetValue<string>();
-                        if (!string.IsNullOrWhiteSpace(id))
-                            return id;
-                    }
-                }
-                catch { }
+                if (!string.IsNullOrWhiteSpace(_overrideClientId))
+                    return _overrideClientId;
 
-                return "";
+                return DefaultClientId;
             }
         }
 
@@ -57,13 +54,12 @@ namespace NodePulse.Services
             Timeout = TimeSpan.FromSeconds(30)
         };
 
-        /// <summary>请求设备码授权信息。</summary>
         public static async Task<(DeviceCodeInfo? result, string? error)> RequestDeviceCodeAsync()
         {
             try
             {
                 if (string.IsNullOrWhiteSpace(ClientId))
-                    return (null, "未配置微软登录 Client ID，请设置环境变量 NODEPULSE_AZURE_CLIENT_ID");
+                    return (null, "鏈厤缃井杞櫥褰?Client ID锛岃璁剧疆鐜鍙橀噺 NODEPULSE_AZURE_CLIENT_ID");
 
                 var form = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
@@ -78,7 +74,7 @@ namespace NodePulse.Services
                 if (!resp.IsSuccessStatusCode)
                 {
                     var desc = TryGetNode(text)?["error_description"]?.GetValue<string>();
-                    return (null, desc ?? $"获取设备码失败（HTTP {(int)resp.StatusCode}）");
+                    return (null, desc ?? $"鑾峰彇璁惧鐮佸け璐ワ紙HTTP {(int)resp.StatusCode}锛?);
                 }
 
                 var node = JsonNode.Parse(text);
@@ -93,11 +89,11 @@ namespace NodePulse.Services
             }
             catch (TaskCanceledException)
             {
-                return (null, "请求超时，请检查网络");
+                return (null, "璇锋眰瓒呮椂锛岃妫€鏌ョ綉缁?);
             }
             catch (HttpRequestException ex)
             {
-                return (null, $"网络错误：{ex.Message}");
+                return (null, $"缃戠粶閿欒锛歿ex.Message}");
             }
             catch (Exception ex)
             {
@@ -105,10 +101,6 @@ namespace NodePulse.Services
             }
         }
 
-        /// <summary>
-        /// 轮询授权结果直到用户完成授权，成功后继续完成 Xbox / Minecraft 登录。
-        /// 返回 cancelled=true 表示用户主动取消或授权过期。
-        /// </summary>
         public static async Task<(MicrosoftLoginResult? result, string? error, bool cancelled)>
             PollAndLoginAsync(DeviceCodeInfo device, CancellationToken ct)
         {
@@ -118,7 +110,7 @@ namespace NodePulse.Services
             while (ct.IsCancellationRequested == false)
             {
                 if ((DateTime.UtcNow - started).TotalSeconds > device.ExpiresIn)
-                    return (null, "授权已过期，请重新登录", true);
+                    return (null, "鎺堟潈宸茶繃鏈燂紝璇烽噸鏂扮櫥褰?, true);
 
                 try
                 {
@@ -145,13 +137,13 @@ namespace NodePulse.Services
                         }
 
                         if (err == "authorization_declined")
-                            return (null, "用户拒绝了授权", true);
+                            return (null, "鐢ㄦ埛鎷掔粷浜嗘巿鏉?, true);
 
                         if (err == "expired_token")
-                            return (null, "授权已过期，请重新登录", true);
+                            return (null, "鎺堟潈宸茶繃鏈燂紝璇烽噸鏂扮櫥褰?, true);
 
                         var desc = node?["error_description"]?.GetValue<string>();
-                        return (null, desc ?? $"登录失败（HTTP {(int)resp.StatusCode}）", true);
+                        return (null, desc ?? $"鐧诲綍澶辫触锛圚TTP {(int)resp.StatusCode}锛?, true);
                     }
 
                     var okNode = JsonNode.Parse(text);
@@ -168,7 +160,7 @@ namespace NodePulse.Services
                 }
                 catch (HttpRequestException ex)
                 {
-                    return (null, $"网络错误：{ex.Message}", true);
+                    return (null, $"缃戠粶閿欒锛歿ex.Message}", true);
                 }
                 catch (Exception ex)
                 {
@@ -179,16 +171,14 @@ namespace NodePulse.Services
             if (ct.IsCancellationRequested || msaToken == null)
                 return (null, null, true);
 
-            return await CompleteLoginAsync(msaToken.AccessToken);
+            return await CompleteLoginAsync(msaToken.AccessToken, msaToken.RefreshToken);
         }
 
-        /// <summary>用微软令牌换取 Minecraft 访问令牌与角色信息。</summary>
         private static async Task<(MicrosoftLoginResult? result, string? error, bool cancelled)>
-            CompleteLoginAsync(string msaAccessToken)
+            CompleteLoginAsync(string msaAccessToken, string refreshToken)
         {
             try
             {
-                // 1. 换取 Xbox Live 令牌（保留 uhs）
                 var xbl = await DoPostJsonAsync<XboxAuthResponse>
                     (XboxAuthenticate, new Dictionary<string, object>
                     {
@@ -204,9 +194,8 @@ namespace NodePulse.Services
 
                 string uhs = xbl?.DisplayClaims?.Xui?[0]?.Uhs ?? "";
                 if (string.IsNullOrEmpty(uhs))
-                    return (null, "无法解析 Xbox 身份标识", true);
+                    return (null, "鏃犳硶瑙ｆ瀽 Xbox 韬唤鏍囪瘑", true);
 
-                // 2. 换取 XSTS 令牌（附带游戏标签）
                 var xsts = await DoPostJsonAsync<XstsResponse>
                     (XstsAuthorize, new Dictionary<string, object>
                     {
@@ -220,14 +209,13 @@ namespace NodePulse.Services
                     }, msaAccessToken, needBearer: false);
 
                 if (xsts == null || string.IsNullOrEmpty(xsts.Token))
-                    return (null, "无法获取游戏服务授权（请确认该账号已购买 Minecraft）", true);
+                    return (null, "鏃犳硶鑾峰彇娓告垙鏈嶅姟鎺堟潈锛堣纭璇ヨ处鍙峰凡璐拱 Minecraft锛?, true);
 
                 var xui = xsts.DisplayClaims?.Xui;
                 var gamerTag = (xui != null && xui.Count > 0) ? xui[0].Gtg : "";
                 if (!string.IsNullOrEmpty(gamerTag))
                     uhs = xui[0].Uhs;
 
-                // 3. 用 XSTS 令牌登录 Minecraft
                 var mc = await DoPostJsonAsync<MinecraftAuthResponse>
                     (MinecraftLogin, new Dictionary<string, object>
                     {
@@ -235,20 +223,20 @@ namespace NodePulse.Services
                     }, msaAccessToken, needBearer: false);
 
                 if (mc == null || string.IsNullOrEmpty(mc.AccessToken))
-                    return (null, "无法登录 Minecraft 服务", true);
+                    return (null, "鏃犳硶鐧诲綍 Minecraft 鏈嶅姟", true);
 
-                // 4. 获取角色资料（UUID / 名字）
                 var profile = await DoGetJsonAsync<MinecraftProfile>
                     (MinecraftProfile, mc.AccessToken);
 
                 if (profile == null || string.IsNullOrEmpty(profile.Name))
-                    return (null, "未找到游戏角色，请先购买并创建角色", true);
+                    return (null, "鏈壘鍒版父鎴忚鑹诧紝璇峰厛璐拱骞跺垱寤鸿鑹?, true);
 
                 return (new MicrosoftLoginResult
                 {
                     Username = profile.Name,
                     Uuid = profile.Id,
-                    AccessToken = mc.AccessToken
+                    AccessToken = mc.AccessToken,
+                    RefreshToken = refreshToken
                 }, null, false);
             }
             catch (Exception ex)
@@ -257,7 +245,52 @@ namespace NodePulse.Services
             }
         }
 
-        // ============ HTTP 辅助 ============
+        public static async Task<(string accessToken, string username, string uuid)?> TryRefreshAsync(
+            string refreshToken)
+        {
+            if (string.IsNullOrEmpty(refreshToken))
+                return null;
+
+            try
+            {
+                var form = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    { "client_id", ClientId },
+                    { "grant_type", "refresh_token" },
+                    { "refresh_token", refreshToken }
+                });
+
+                var resp = await _http.PostAsync($"{MsaAuthorizeBase}/token", form);
+                var text = await resp.Content.ReadAsStringAsync();
+
+                if (!resp.IsSuccessStatusCode)
+                {
+                    Debug.WriteLine($"[MSAuth] Token refresh failed: {resp.StatusCode}");
+                    return null;
+                }
+
+                var node = JsonNode.Parse(text);
+                var newAccessToken = node?["access_token"]?.GetValue<string>() ?? "";
+                var newRefreshToken = node?["refresh_token"]?.GetValue<string>() ?? refreshToken;
+
+                if (string.IsNullOrEmpty(newAccessToken))
+                    return null;
+
+                var (result, error, _) = await CompleteLoginAsync(newAccessToken, newRefreshToken);
+                if (result == null)
+                {
+                    Debug.WriteLine($"[MSAuth] Refresh chain failed: {error}");
+                    return null;
+                }
+
+                return (result.AccessToken, result.Username, result.Uuid);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[MSAuth] Token refresh error: {ex.Message}");
+                return null;
+            }
+        }
 
         private static async Task<T?> DoPostJsonAsync<T>(
             string url, object body, string? msaToken = null, bool needBearer = true)
@@ -286,13 +319,13 @@ namespace NodePulse.Services
                     switch (xerr)
                     {
                         case 2148916233:
-                            throw new Exception("该账号未购买 Minecraft Java 版，请先购买游戏");
+                            throw new Exception("璇ヨ处鍙锋湭璐拱 Minecraft Java 鐗堬紝璇峰厛璐拱娓告垙");
                         case 2148916238:
-                            throw new Exception("无法登录 Minecraft，请确认已购买 Java 版并绑定到微软账号");
+                            throw new Exception("鏃犳硶鐧诲綍 Minecraft锛岃纭宸茶喘涔?Java 鐗堝苟缁戝畾鍒板井杞处鍙?);
                         case 2148916235:
-                            throw new Exception("您所在的地区无法使用该服务");
+                            throw new Exception("鎮ㄦ墍鍦ㄧ殑鍦板尯鏃犳硶浣跨敤璇ユ湇鍔?);
                         default:
-                            throw new Exception($"Xbox 登录被拒绝（错误码 {xerr}）");
+                            throw new Exception($"Xbox 鐧诲綍琚嫆缁濓紙閿欒鐮?{xerr}锛?);
                     }
                 }
 
@@ -300,7 +333,7 @@ namespace NodePulse.Services
                 if (!string.IsNullOrEmpty(desc))
                     throw new Exception(desc);
 
-                throw new Exception($"登录失败（HTTP {(int)resp.StatusCode}）");
+                throw new Exception($"鐧诲綍澶辫触锛圚TTP {(int)resp.StatusCode}锛?);
             }
 
             return System.Text.Json.JsonSerializer.Deserialize<T>(text);
@@ -317,7 +350,7 @@ namespace NodePulse.Services
             var resp = await _http.SendAsync(msg);
             var text = await resp.Content.ReadAsStringAsync();
             if (!resp.IsSuccessStatusCode)
-                throw new Exception($"获取资料失败（HTTP {(int)resp.StatusCode}）");
+                throw new Exception($"鑾峰彇璧勬枡澶辫触锛圚TTP {(int)resp.StatusCode}锛?);
 
             return System.Text.Json.JsonSerializer.Deserialize<T>(text);
         }
@@ -328,8 +361,6 @@ namespace NodePulse.Services
             catch { return null; }
         }
     }
-
-    // ============ 模型 ============
 
     public class DeviceCodeInfo
     {
@@ -345,6 +376,7 @@ namespace NodePulse.Services
         public string Username { get; set; } = "";
         public string Uuid { get; set; } = "";
         public string AccessToken { get; set; } = "";
+        public string RefreshToken { get; set; } = "";
     }
 
     public class MicrosoftAccessToken

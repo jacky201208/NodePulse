@@ -73,10 +73,6 @@ namespace NodePulse.Services
             catch { }
         }
 
-        // ================================================================
-        // 主流程：完全沙箱化，只产出 versions/<targetName>/
-        // ================================================================
-
         public static async Task InstallAsync(
             string mcVersion, string forgeVersion, string targetName,
             IProgress<DownloadProgress>? progress = null)
@@ -89,7 +85,6 @@ namespace NodePulse.Services
                 throw new Exception(
                     $"目标版本目录已存在且非空：{targetName}\n\n请返回修改游戏名称。");
 
-            // ---------- 1. Java ----------
             progress?.Report(new DownloadProgress
             {
                 Stage = "检查游戏环境",
@@ -109,7 +104,6 @@ namespace NodePulse.Services
                 Done = 2, Total = 100
             });
 
-            // ---------- 2. 下载 Forge installer ----------
             progress?.Report(new DownloadProgress
             {
                 Stage = "下载 Forge 安装器",
@@ -126,17 +120,18 @@ namespace NodePulse.Services
                 Done = 20, Total = 100
             });
 
-            // ---------- 3. 创建沙箱 ----------
-            var sandbox = Path.Combine(Path.GetTempPath(),
-                $"nodepulse-forge-{Guid.NewGuid():N}");
+            var sandboxRoot = Path.Combine(mcFolder, ".nodepulse", "sandbox");
+            var sandbox = Path.Combine(sandboxRoot, $"forge-{Guid.NewGuid():N}");
+            CleanStaleSandboxes(sandboxRoot, sandbox);
             Directory.CreateDirectory(sandbox);
+
+            var vanillaDir = Path.Combine(mcFolder, "versions", mcVersion);
+            var vanillaDirExisted = Directory.Exists(vanillaDir);
 
             try
             {
-                // 3.1 launcher_profiles.json（installer 要求）
                 EnsureLauncherProfiles(sandbox);
 
-                // 3.2 沙箱的 libraries 指向真实 libraries
                 Directory.CreateDirectory(realLibs);
                 var sandboxLibs = Path.Combine(sandbox, "libraries");
                 try
@@ -148,7 +143,6 @@ namespace NodePulse.Services
                     Directory.CreateDirectory(sandboxLibs);
                 }
 
-                // 3.3 沙箱的 versions/<mcVersion>/ 里放原版 JSON + client.jar
                 var sandboxVanillaDir = Path.Combine(sandbox, "versions", mcVersion);
                 Directory.CreateDirectory(sandboxVanillaDir);
 
@@ -186,10 +180,8 @@ namespace NodePulse.Services
 
                 await DownloadToFileAsync(clientUrl, sandboxClientJar, clientSize, progress);
 
-                // 3.4 预下载 Forge 库
                 await PreDownloadForgeLibrariesAsync(installerPath, mcFolder, progress);
 
-                // ---------- 4. 在沙箱里跑 installer ----------
                 progress?.Report(new DownloadProgress
                 {
                     Stage = "安装 Forge",
@@ -199,7 +191,6 @@ namespace NodePulse.Services
 
                 await RunInstallerAsync(installerPath, sandbox, java.JavaPath, progress);
 
-                // ---------- 5. 找到 installer 生成的版本目录 ----------
                 var sandboxVersionsDir = Path.Combine(sandbox, "versions");
                 var forgeDirName = Directory.GetDirectories(sandboxVersionsDir)
                     .Select(Path.GetFileName)
@@ -228,36 +219,13 @@ namespace NodePulse.Services
                     Done = 85, Total = 100
                 });
 
-                // ---------- 6. 把沙箱生成的内容搬到目标目录 ----------
                 Directory.CreateDirectory(targetDir);
 
-                var sandboxJson = Path.Combine(sandboxForgeDir, forgeDirName + ".json");
                 var targetJson = Path.Combine(targetDir, targetName + ".json");
-                if (File.Exists(sandboxJson))
-                    File.Copy(sandboxJson, targetJson, overwrite: true);
-
-                var sandboxJar = Path.Combine(sandboxForgeDir, forgeDirName + ".jar");
                 var targetJar = Path.Combine(targetDir, targetName + ".jar");
-                if (File.Exists(sandboxJar))
-                    File.Copy(sandboxJar, targetJar, overwrite: true);
 
-                // 其他文件
-                foreach (var file in Directory.GetFiles(sandboxForgeDir))
-                {
-                    var fileName = Path.GetFileName(file);
-                    if (fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (fileName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)) continue;
-                    try { File.Copy(file, Path.Combine(targetDir, fileName), overwrite: true); } catch { }
-                }
+                MoveSandboxVersionDir(sandboxForgeDir, targetDir, forgeDirName, targetName);
 
-                // 子目录
-                foreach (var dir in Directory.GetDirectories(sandboxForgeDir))
-                {
-                    var dest = Path.Combine(targetDir, Path.GetFileName(dir));
-                    CopyDirectoryRecursive(dir, dest);
-                }
-
-                // ---------- 7. 合并原版 JSON ----------
                 progress?.Report(new DownloadProgress
                 {
                     Stage = "配置 Forge 实例",
@@ -265,16 +233,16 @@ namespace NodePulse.Services
                     Done = 90, Total = 100
                 });
 
-                var sandboxVanillaJson = Path.Combine(sandboxVanillaDir, mcVersion + ".json");
-                MergeVanillaIntoLoaderJson(targetDir, targetName, sandboxVanillaJson);
+                SetupForgeVersionJson(targetDir, targetName);
+                MergeVanillaIntoForgeJson(targetDir, targetName, sandboxVanillaDir, mcVersion);
 
-                // ---------- 8. 确保有主 jar ----------
                 if (!File.Exists(targetJar) && File.Exists(sandboxClientJar))
                 {
                     try { File.Copy(sandboxClientJar, targetJar); } catch { }
                 }
 
-                // ---------- 9. 校验补全 ----------
+                EnsureIsolationFolders(targetDir);
+
                 progress?.Report(new DownloadProgress
                 {
                     Stage = "校验游戏文件",
@@ -302,12 +270,122 @@ namespace NodePulse.Services
             finally
             {
                 CleanupSandbox(sandbox);
+                RemoveTransientVanillaDir(
+                    mcFolder, mcVersion, vanillaDirExisted, targetDir, targetName);
             }
         }
 
-        // ================================================================
-        // 沙箱辅助
-        // ================================================================
+        private static void MoveSandboxVersionDir(
+            string sandboxForgeDir, string targetDir,
+            string sourceName, string targetName)
+        {
+            try
+            {
+                if (Directory.Exists(targetDir))
+                    Directory.Delete(targetDir, recursive: true);
+            }
+            catch { }
+
+            bool moved = false;
+            try
+            {
+                Directory.Move(sandboxForgeDir, targetDir);
+                moved = true;
+            }
+            catch { }
+
+            if (!moved)
+            {
+                CopyDirectoryRecursive(sandboxForgeDir, targetDir);
+                try { Directory.Delete(sandboxForgeDir, recursive: true); } catch { }
+            }
+
+            if (string.Equals(sourceName, targetName, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            try
+            {
+                var srcJson = Path.Combine(targetDir, sourceName + ".json");
+                if (File.Exists(srcJson))
+                    File.Move(srcJson, Path.Combine(targetDir, targetName + ".json"), overwrite: true);
+            }
+            catch { }
+
+            try
+            {
+                var srcJar = Path.Combine(targetDir, sourceName + ".jar");
+                if (File.Exists(srcJar))
+                    File.Move(srcJar, Path.Combine(targetDir, targetName + ".jar"), overwrite: true);
+            }
+            catch { }
+        }
+
+        private static void RemoveTransientVanillaDir(
+            string mcFolder, string mcVersion, bool existedBefore,
+            string targetDir, string targetName)
+        {
+            if (existedBefore) return;
+
+            var vanillaDir = Path.Combine(mcFolder, "versions", mcVersion);
+            if (!Directory.Exists(vanillaDir)) return;
+
+            try
+            {
+                var targetJar = Path.Combine(targetDir, targetName + ".jar");
+                var vanillaJar = Path.Combine(vanillaDir, mcVersion + ".jar");
+
+                if (File.Exists(vanillaJar) &&
+                    (!File.Exists(targetJar) ||
+                     new FileInfo(targetJar).Length < new FileInfo(vanillaJar).Length))
+                {
+                    Directory.CreateDirectory(targetDir);
+                    File.Copy(vanillaJar, targetJar, overwrite: true);
+                }
+
+                bool onlyVanillaFiles =
+                    Directory.GetDirectories(vanillaDir).Length == 0 &&
+                    Directory.GetFiles(vanillaDir).All(f =>
+                    {
+                        var n = Path.GetFileName(f);
+                        return n.Equals(mcVersion + ".json", StringComparison.OrdinalIgnoreCase)
+                            || n.Equals(mcVersion + ".jar", StringComparison.OrdinalIgnoreCase)
+                            || n.Equals("vanilla-client.jar", StringComparison.OrdinalIgnoreCase);
+                    });
+
+                if (onlyVanillaFiles)
+                    Directory.Delete(vanillaDir, recursive: true);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ForgeInstaller] 清理临时原版目录失败：{ex.Message}");
+            }
+        }
+
+        private static void CleanStaleSandboxes(string sandboxRoot, string currentSandbox)
+        {
+            try
+            {
+                if (!Directory.Exists(sandboxRoot)) return;
+
+                foreach (var dir in Directory.GetDirectories(sandboxRoot))
+                {
+                    if (string.Equals(dir, currentSandbox, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    var libs = Path.Combine(dir, "libraries");
+                    try
+                    {
+                        if (Directory.Exists(libs) &&
+                            (File.GetAttributes(libs) & FileAttributes.ReparsePoint) != 0)
+                            Directory.Delete(libs, recursive: false);
+                    }
+                    catch { }
+
+                    try { Directory.Delete(dir, recursive: true); } catch { }
+                }
+            }
+            catch { }
+        }
 
         private static void CreateJunctionOrSymlink(string linkPath, string targetPath)
         {
@@ -463,33 +541,58 @@ namespace NodePulse.Services
             throw new Exception($"下载原版客户端失败：{lastEx?.Message}");
         }
 
-        // ================================================================
-        // 合并原版 JSON 到 loader JSON
-        // ================================================================
-
-        private static void MergeVanillaIntoLoaderJson(
-            string targetDir, string targetName, string vanillaJsonPath)
+        private static void SetupForgeVersionJson(string targetDir, string targetName)
         {
             var targetJson = Path.Combine(targetDir, targetName + ".json");
             if (!File.Exists(targetJson)) return;
-            if (!File.Exists(vanillaJsonPath)) return;
 
             try
             {
-                var loaderText = File.ReadAllText(targetJson);
-                var loader = JsonNode.Parse(loaderText)?.AsObject();
-                if (loader == null) return;
+                var text = File.ReadAllText(targetJson);
+                var json = JsonNode.Parse(text)?.AsObject();
+                if (json == null) return;
 
-                var vanillaText = File.ReadAllText(vanillaJsonPath);
-                var vanilla = JsonNode.Parse(vanillaText)?.AsObject();
-                if (vanilla == null) return;
+                json["id"] = targetName;
+                if (json["type"] == null) json["type"] = "release";
+
+                File.WriteAllText(targetJson,
+                    json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
+                    Encoding.UTF8);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ForgeInstaller] 修正版本 JSON 失败：{ex.Message}");
+            }
+        }
+
+        private static void EnsureIsolationFolders(string targetDir)
+        {
+            foreach (var sub in new[] { "mods", "resourcepacks" })
+            {
+                try { Directory.CreateDirectory(Path.Combine(targetDir, sub)); } catch { }
+            }
+        }
+
+        private static void MergeVanillaIntoForgeJson(
+            string targetDir, string targetName,
+            string sandboxVanillaDir, string mcVersion)
+        {
+            var targetJson = Path.Combine(targetDir, targetName + ".json");
+            var vanillaJson = Path.Combine(sandboxVanillaDir, mcVersion + ".json");
+            if (!File.Exists(targetJson) || !File.Exists(vanillaJson)) return;
+
+            try
+            {
+                var forge = JsonNode.Parse(File.ReadAllText(targetJson))?.AsObject();
+                var vanilla = JsonNode.Parse(File.ReadAllText(vanillaJson))?.AsObject();
+                if (forge == null || vanilla == null) return;
 
                 var mergedLibs = new JsonArray();
                 var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                if (loader["libraries"] is JsonArray loaderLibs)
+                if (forge["libraries"] is JsonArray forgeLibs)
                 {
-                    foreach (var libNode in loaderLibs)
+                    foreach (var libNode in forgeLibs)
                     {
                         var key = GetLibKey(libNode as JsonObject);
                         if (!string.IsNullOrEmpty(key)) seenKeys.Add(key);
@@ -502,13 +605,12 @@ namespace NodePulse.Services
                     foreach (var libNode in vanillaLibs)
                     {
                         var key = GetLibKey(libNode as JsonObject);
-                        if (!string.IsNullOrEmpty(key) && !seenKeys.Add(key))
-                            continue;
+                        if (!string.IsNullOrEmpty(key) && !seenKeys.Add(key)) continue;
                         mergedLibs.Add(libNode?.DeepClone());
                     }
                 }
 
-                loader["libraries"] = mergedLibs;
+                forge["libraries"] = mergedLibs;
 
                 var mergedJvm = new JsonArray();
                 var mergedGame = new JsonArray();
@@ -521,19 +623,22 @@ namespace NodePulse.Services
                         foreach (var a in vGame) mergedGame.Add(a?.DeepClone());
                 }
 
-                if (loader["arguments"] is JsonObject lArgs)
+                if (forge["arguments"] is JsonObject fArgs)
                 {
-                    if (lArgs["jvm"] is JsonArray lJvm)
-                        foreach (var a in lJvm) mergedJvm.Add(a?.DeepClone());
-                    if (lArgs["game"] is JsonArray lGame)
-                        foreach (var a in lGame) mergedGame.Add(a?.DeepClone());
+                    if (fArgs["jvm"] is JsonArray fJvm)
+                        foreach (var a in fJvm) mergedJvm.Add(a?.DeepClone());
+                    if (fArgs["game"] is JsonArray fGame)
+                        foreach (var a in fGame) mergedGame.Add(a?.DeepClone());
                 }
 
-                loader["arguments"] = new JsonObject
+                if (mergedJvm.Count > 0 || mergedGame.Count > 0)
                 {
-                    ["jvm"] = mergedJvm,
-                    ["game"] = mergedGame
-                };
+                    forge["arguments"] = new JsonObject
+                    {
+                        ["jvm"] = mergedJvm,
+                        ["game"] = mergedGame
+                    };
+                }
 
                 string[] carryFields =
                 {
@@ -543,16 +648,16 @@ namespace NodePulse.Services
 
                 foreach (var field in carryFields)
                 {
-                    if (loader[field] == null && vanilla[field] != null)
-                        loader[field] = vanilla[field]!.DeepClone();
+                    if (forge[field] == null && vanilla[field] != null)
+                        forge[field] = vanilla[field]!.DeepClone();
                 }
 
-                loader.Remove("inheritsFrom");
-                loader["id"] = targetName;
-                if (loader["type"] == null) loader["type"] = "release";
+                forge.Remove("inheritsFrom");
+                forge["id"] = targetName;
+                if (forge["type"] == null) forge["type"] = "release";
 
                 File.WriteAllText(targetJson,
-                    loader.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
+                    forge.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
                     Encoding.UTF8);
             }
             catch (Exception ex)
@@ -578,10 +683,6 @@ namespace NodePulse.Services
                 ? $"{parts[0]}:{parts[1]}"
                 : $"{parts[0]}:{parts[1]}:{classifier}";
         }
-
-        // ================================================================
-        // 下载 installer
-        // ================================================================
 
         public static async Task<string> DownloadInstallerAsync(
             string mcVersion, string forgeVersion,
@@ -682,10 +783,6 @@ namespace NodePulse.Services
             }
             await dst.FlushAsync(cts.Token);
         }
-
-        // ================================================================
-        // 预下载 Forge 库
-        // ================================================================
 
         private static async Task PreDownloadForgeLibrariesAsync(
             string installerJarPath, string mcFolder,
@@ -918,10 +1015,6 @@ namespace NodePulse.Services
             }
             catch { return ("", ""); }
         }
-
-        // ================================================================
-        // 执行 installer（在沙箱目录里）
-        // ================================================================
 
         public static async Task<string> RunInstallerAsync(
             string installerJarPath, string mcFolder, string javaPath,

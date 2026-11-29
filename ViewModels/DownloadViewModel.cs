@@ -19,7 +19,9 @@ public enum DownloadTabKind
     Mod,
     Modpack,
     DataPack,
+    ResourcePack,
     ShaderPack,
+    World,
     CustomDownload
 }
 
@@ -41,10 +43,24 @@ public partial class DownloadViewModel : ObservableObject
         InitTabs();
 
         ModVm = new ContentDownloadViewModel("mod", "模组", "mods");
-        ModpackVm = new ContentDownloadViewModel("modpack", "整合包", "mods");
+        ModpackVm = new ContentDownloadViewModel("modpack", "整合包", "modpacks");
         DatapackVm = new ContentDownloadViewModel("datapack", "数据包", "datapacks");
+        ResourcePackVm = new ContentDownloadViewModel("resourcepack", "资源包", "resourcepacks");
         ShaderVm = new ContentDownloadViewModel("shader", "光影包", "shaderpacks");
+        WorldVm = new ContentDownloadViewModel("world", "地图", "saves");
         CustomVm = new CustomDownloadViewModel();
+
+        foreach (var vm in new[] { ModVm, ModpackVm, DatapackVm, ResourcePackVm, ShaderVm, WorldVm })
+            vm.PropertyChanged += OnContentViewModelPropertyChanged;
+    }
+
+    private void OnContentViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ContentDownloadViewModel.IsDetailView))
+        {
+            OnPropertyChanged(nameof(IsTabBarVisible));
+            OnPropertyChanged(nameof(IsContentFullscreen));
+        }
     }
 
     public event Action<string>? NotificationRequested;
@@ -59,21 +75,62 @@ public partial class DownloadViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsModTab))]
     [NotifyPropertyChangedFor(nameof(IsModpackTab))]
     [NotifyPropertyChangedFor(nameof(IsDatapackTab))]
+    [NotifyPropertyChangedFor(nameof(IsResourcePackTab))]
     [NotifyPropertyChangedFor(nameof(IsShaderTab))]
+    [NotifyPropertyChangedFor(nameof(IsWorldTab))]
     [NotifyPropertyChangedFor(nameof(IsCustomTab))]
+    [NotifyPropertyChangedFor(nameof(IsTabBarVisible))]
     private DownloadTabKind _selectedTab = DownloadTabKind.Instance;
 
     public bool IsInstanceTab => SelectedTab == DownloadTabKind.Instance;
     public bool IsModTab => SelectedTab == DownloadTabKind.Mod;
     public bool IsModpackTab => SelectedTab == DownloadTabKind.Modpack;
     public bool IsDatapackTab => SelectedTab == DownloadTabKind.DataPack;
+    public bool IsResourcePackTab => SelectedTab == DownloadTabKind.ResourcePack;
     public bool IsShaderTab => SelectedTab == DownloadTabKind.ShaderPack;
+    public bool IsWorldTab => SelectedTab == DownloadTabKind.World;
     public bool IsCustomTab => SelectedTab == DownloadTabKind.CustomDownload;
+
+    public ContentDownloadViewModel? CurrentContentViewModel => SelectedTab switch
+    {
+        DownloadTabKind.Mod => ModVm,
+        DownloadTabKind.Modpack => ModpackVm,
+        DownloadTabKind.DataPack => DatapackVm,
+        DownloadTabKind.ResourcePack => ResourcePackVm,
+        DownloadTabKind.ShaderPack => ShaderVm,
+        DownloadTabKind.World => WorldVm,
+        _ => null
+    };
+
+    public bool IsTabBarVisible => !(CurrentContentViewModel?.IsDetailView ?? false);
+
+    // 内容详情页打开时，让页面铺满整个内容区（覆盖侧边栏与 tab 栏）
+    // 安装配置页改为在 MainWindow 顶层覆盖显示，不参与此处布局切换，
+    // 避免先撑满下载页再淡入配置页造成的割裂感
+    public bool IsContentFullscreen => !IsTabBarVisible;
+
+    // 离开下载页时关闭详情与安装页，避免全屏边距残留到其他页面
+    public void ExitDetailViews()
+    {
+        foreach (var vm in new[] { ModVm, ModpackVm, DatapackVm, ResourcePackVm, ShaderVm, WorldVm })
+        {
+            if (vm.IsDetailView)
+                vm.CloseDetailCommand.Execute(null);
+        }
+
+        if (IsConfiguring)
+        {
+            IsConfiguring = false;
+            Config = null;
+        }
+    }
 
     public ContentDownloadViewModel ModVm { get; }
     public ContentDownloadViewModel ModpackVm { get; }
     public ContentDownloadViewModel DatapackVm { get; }
+    public ContentDownloadViewModel ResourcePackVm { get; }
     public ContentDownloadViewModel ShaderVm { get; }
+    public ContentDownloadViewModel WorldVm { get; }
     public CustomDownloadViewModel CustomVm { get; }
 
     private void InitTabs()
@@ -82,7 +139,9 @@ public partial class DownloadViewModel : ObservableObject
         Tabs.Add(new DownloadTabItem { Kind = DownloadTabKind.Mod, DisplayName = "模组" });
         Tabs.Add(new DownloadTabItem { Kind = DownloadTabKind.Modpack, DisplayName = "整合包" });
         Tabs.Add(new DownloadTabItem { Kind = DownloadTabKind.DataPack, DisplayName = "数据包" });
+        Tabs.Add(new DownloadTabItem { Kind = DownloadTabKind.ResourcePack, DisplayName = "资源包" });
         Tabs.Add(new DownloadTabItem { Kind = DownloadTabKind.ShaderPack, DisplayName = "光影包" });
+        Tabs.Add(new DownloadTabItem { Kind = DownloadTabKind.World, DisplayName = "地图" });
         Tabs.Add(new DownloadTabItem { Kind = DownloadTabKind.CustomDownload, DisplayName = "自定义下载" });
     }
 
@@ -102,7 +161,9 @@ public partial class DownloadViewModel : ObservableObject
         ModVm.DialogService = ds;
         ModpackVm.DialogService = ds;
         DatapackVm.DialogService = ds;
+        ResourcePackVm.DialogService = ds;
         ShaderVm.DialogService = ds;
+        WorldVm.DialogService = ds;
         CustomVm.DialogService = ds;
     }
 
@@ -111,7 +172,9 @@ public partial class DownloadViewModel : ObservableObject
         ModVm.NotificationRequested += handler;
         ModpackVm.NotificationRequested += handler;
         DatapackVm.NotificationRequested += handler;
+        ResourcePackVm.NotificationRequested += handler;
         ShaderVm.NotificationRequested += handler;
+        WorldVm.NotificationRequested += handler;
         CustomVm.NotificationRequested += handler;
     }
 
@@ -137,7 +200,7 @@ public partial class DownloadViewModel : ObservableObject
 
     public bool ShowFloatingButton => HasJobs && !IsPanelOpen;
 
-    public List<string> VersionTypeList { get; } = new() { "全部", "正式版", "快照" };
+    public List<string> VersionTypeList { get; } = new() { "全部", "正式版", "预览版", "愚人节版", "远古版" };
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
     partial void OnSelectedVersionTypeChanged(string value) => ApplyFilter();
@@ -183,6 +246,218 @@ public partial class DownloadViewModel : ObservableObject
         });
     }
 
+    public async Task<bool> InstallModpackAsync(ModpackInfo pack, string instanceName)
+    {
+        
+
+        var now = DateTime.UtcNow;
+        var job = new DownloadJob
+        {
+            VersionId = string.IsNullOrWhiteSpace(pack.Name) ? instanceName : pack.Name,
+            VersionType = "Modpack",
+            VersionName = pack.Name,
+            State = DownloadJobState.Running,
+            Cts = new CancellationTokenSource(),
+            Stage = "准备导入整合包...",
+            StageDescription = "准备导入整合包...",
+            LastSpeedTime = now,
+            LastByteChangeTime = now,
+            TargetVersionDir = Path.Combine(
+                VersionScanner.MinecraftFolder, "versions", instanceName),
+            IconBitmap = LoadLoaderIcon(pack.LoaderType)
+        };
+
+        Jobs.Insert(0, job);
+        RefreshJobCounts();
+        UpdateOverall();
+
+        var ct = job.Cts!.Token;
+        bool success = false;
+        bool cancelled = false;
+        bool failed = false;
+
+        try
+        {
+            HandleJobProgress(job, new DownloadProgress
+            {
+                Stage = "创建整合包实例",
+                CurrentFile = $"正在创建实例 {instanceName}..."
+            });
+
+            await CreateModpackBaseInstanceAsync(pack, instanceName, job, ct);
+
+            ct.ThrowIfCancellationRequested();
+
+            job.Stage = "下载整合包文件";
+            job.StageDescription = "正在解析整合包内容...";
+            job.CurrentFile = "正在解析整合包内容...";
+            job.TotalPercent = 88;
+            job.StagePercent = 88;
+            job.FilesPercent = 88;
+            job.BytesPercent = 88;
+            UpdateOverall();
+
+            var fileProgress = new LatestOnlyProgress<ModpackInstallProgress>(p =>
+            {
+                if (!string.IsNullOrEmpty(p.Stage))
+                {
+                    job.Stage = p.Stage;
+                    job.StageDescription = p.CurrentFile;
+                }
+
+                job.CurrentFile = p.CurrentFile;
+
+                if (p.Total > 0)
+                {
+                    job.FilesDone = p.Done;
+                    job.FilesTotal = p.Total;
+
+                    var inner = Math.Clamp((double)p.Done / p.Total, 0, 1);
+                    job.TotalPercent = 88 + inner * 11;
+                }
+
+                job.StagePercent = job.TotalPercent;
+                job.FilesPercent = job.TotalPercent;
+                job.BytesPercent = job.TotalPercent;
+                UpdateOverall();
+            });
+
+            var result = await ModpackImporter.InstallFilesAsync(
+                pack, instanceName, p => fileProgress.Report(p), ct);
+
+            job.ActiveTasks.Clear();
+            job.TotalPercent = 100;
+            job.StagePercent = 100;
+            job.FilesPercent = 100;
+            job.BytesPercent = 100;
+
+            if (result.FailedFiles.Count > 0)
+            {
+                job.Stage = "完成（部分文件失败）";
+                job.StageDescription = $"{result.FailedFiles.Count} 个文件下载失败";
+                StatusMessage =
+                    $"整合包「{pack.Name}」导入完成，但有 {result.FailedFiles.Count} 个文件失败";
+            }
+            else
+            {
+                job.Stage = "已完成";
+                job.StageDescription = "已完成";
+                success = true;
+                StatusMessage = $"整合包「{pack.Name}」导入完成";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            cancelled = true;
+            job.State = DownloadJobState.Cancelled;
+            job.Stage = "已取消";
+            job.StageDescription = "导入已取消";
+            CleanupCancelledModpack(instanceName);
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            job.State = DownloadJobState.Failed;
+            job.Stage = "失败";
+            job.StageDescription = ex.Message;
+            StatusMessage = $"整合包导入失败：{ex.Message}";
+        }
+        finally
+        {
+            if (!cancelled)
+            {
+                job.State = failed ? DownloadJobState.Failed : DownloadJobState.Completed;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    UpdateOverall();
+                    RefreshJobCounts();
+                });
+
+                _ = Task.Delay(4000).ContinueWith(_ => RemoveExternalJob(job));
+            }
+
+            if (success)
+                NotificationRequested?.Invoke($"整合包「{pack.Name}」导入完成！");
+        }
+
+        return success;
+    }
+
+    private static void CleanupCancelledModpack(string instanceName)
+    {
+        try
+        {
+            var dir = Path.Combine(
+                VersionScanner.MinecraftFolder, "versions", instanceName);
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"[Modpack] 清理未完成实例失败：{ex.Message}");
+        }
+    }
+
+    private async Task CreateModpackBaseInstanceAsync(
+        ModpackInfo pack, string instanceName, DownloadJob job, CancellationToken ct)
+    {
+        var progress = new LatestOnlyProgress<DownloadProgress>(p => HandleJobProgress(job, p));
+
+        switch (pack.LoaderType)
+        {
+            case ModLoaderType.Fabric:
+            case ModLoaderType.Quilt:
+            {
+                var loaderName = pack.LoaderType == ModLoaderType.Quilt ? "Quilt" : "Fabric";
+
+                HandleJobProgress(job, new DownloadProgress
+                {
+                    Stage = $"生成 {loaderName} 配置",
+                    CurrentFile = $"正在生成 {loaderName} 配置..."
+                });
+
+                if (pack.LoaderType == ModLoaderType.Quilt)
+                    await QuiltInstaller.GenerateProfileAsync(
+                        pack.McVersion, pack.LoaderVersion, instanceName);
+                else
+                    await FabricInstaller.GenerateProfileAsync(
+                        pack.McVersion, pack.LoaderVersion, instanceName);
+                break;
+            }
+
+            case ModLoaderType.Forge:
+                await ForgeInstaller.InstallAsync(
+                    pack.McVersion, pack.LoaderVersion, instanceName, progress);
+                return;
+
+            case ModLoaderType.NeoForge:
+                await NeoForgeInstaller.InstallAsync(
+                    pack.McVersion, pack.LoaderVersion, instanceName, progress);
+                return;
+
+            default:
+                HandleJobProgress(job, new DownloadProgress
+                {
+                    Stage = "创建整合包实例",
+                    CurrentFile = $"正在准备原版 {pack.McVersion}..."
+                });
+                await VersionDownloader.CreateVanillaInstanceAsync(
+                    pack.McVersion, instanceName);
+                break;
+        }
+
+        ct.ThrowIfCancellationRequested();
+
+        var version = new VersionInfo
+        {
+            Id = instanceName,
+            Type = "release",
+            Url = ""
+        };
+
+        await VersionDownloader.DownloadEverythingAsync(version, progress);
+    }
+
     [RelayCommand]
     private async Task RefreshList()
     {
@@ -215,9 +490,14 @@ public partial class DownloadViewModel : ObservableObject
             query = query.Where(v => v.Id.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
 
         if (SelectedVersionType == "正式版")
-            query = query.Where(v => v.Type == "release");
-        else if (SelectedVersionType == "快照")
-            query = query.Where(v => v.Type == "snapshot");
+            query = query.Where(v => v.IsRelease && !v.IsAprilFools);
+        else if (SelectedVersionType == "预览版")
+            query = query.Where(v => v.Type.Equals("snapshot", StringComparison.OrdinalIgnoreCase)
+                                     && !v.IsAprilFools);
+        else if (SelectedVersionType == "愚人节版")
+            query = query.Where(v => v.IsAprilFools);
+        else if (SelectedVersionType == "远古版")
+            query = query.Where(v => v.IsOld);
 
         VersionList = new ObservableCollection<VersionInfo>(query);
 
@@ -330,27 +610,20 @@ public partial class DownloadViewModel : ObservableObject
         }
     }
 
-    // ================================================================
-    // ★ 根据 ModLoaderType 加载图标
-    // ================================================================
     private static Avalonia.Media.Imaging.Bitmap? LoadLoaderIcon(ModLoaderType loader)
     {
         var fileName = loader switch
         {
-            ModLoaderType.Fabric => "fabric.png",
-            ModLoaderType.Forge => "forge.png",
-            ModLoaderType.NeoForge => "neoforge.png",
-            ModLoaderType.Quilt => "quilt.png",
-            ModLoaderType.OptiFine => "optifine.png",
-            _ => "vanilla.png"
+            ModLoaderType.Fabric => "Fabric.png",
+            ModLoaderType.Forge => "Anvil.png",
+            ModLoaderType.NeoForge => "NeoForge.png",
+            ModLoaderType.Quilt => "CommandBlock.png",
+            ModLoaderType.OptiFine => "OptiFabric.png",
+            _ => "Grass.png"
         };
 
         return IconLoader.Load(fileName);
     }
-
-    // ================================================================
-    // 阶段 → (起点%, 终点%) 映射
-    // ================================================================
 
     private static (double Start, double End) GetStageRange(string? stage)
     {
@@ -379,6 +652,10 @@ public partial class DownloadViewModel : ObservableObject
 
         if (stage.StartsWith("安装 Fabric API")) return (88, 94);
         if (stage.StartsWith("校验游戏文件")) return (94, 99);
+
+        if (stage.StartsWith("准备导入整合包")) return (0, 0);
+        if (stage.StartsWith("创建整合包实例")) return (0, 3);
+        if (stage.StartsWith("下载整合包文件")) return (88, 100);
 
         if (stage == "已完成") return (100, 100);
 
@@ -452,13 +729,9 @@ public partial class DownloadViewModel : ObservableObject
         UpdateOverall();
     }
 
-    // ================================================================
-    // 原版 / Fabric / Quilt
-    // ================================================================
-
     private async Task RunDownloadPipelineAsync(VersionInfo version, ModLoaderConfig config)
     {
-        VersionDownloader.UseMirror = GlobalSettings.Load().UseMirror;
+        
 
         var now = DateTime.UtcNow;
         var job = new DownloadJob
@@ -573,13 +846,9 @@ public partial class DownloadViewModel : ObservableObject
         }
     }
 
-    // ================================================================
-    // Forge
-    // ================================================================
-
     private async Task RunForgePipelineAsync(VersionInfo version, ModLoaderConfig config)
     {
-        VersionDownloader.UseMirror = GlobalSettings.Load().UseMirror;
+        
 
         var now = DateTime.UtcNow;
         var job = new DownloadJob
@@ -658,13 +927,9 @@ public partial class DownloadViewModel : ObservableObject
         }
     }
 
-    // ================================================================
-    // NeoForge
-    // ================================================================
-
     private async Task RunNeoForgePipelineAsync(VersionInfo version, ModLoaderConfig config)
     {
-        VersionDownloader.UseMirror = GlobalSettings.Load().UseMirror;
+        
 
         var now = DateTime.UtcNow;
         var job = new DownloadJob
@@ -743,13 +1008,9 @@ public partial class DownloadViewModel : ObservableObject
         }
     }
 
-    // ================================================================
-    // OptiFine
-    // ================================================================
-
     private async Task RunOptiFinePipelineAsync(VersionInfo version, ModLoaderConfig config)
     {
-        VersionDownloader.UseMirror = GlobalSettings.Load().UseMirror;
+        
 
         var now = DateTime.UtcNow;
         var job = new DownloadJob
@@ -989,6 +1250,9 @@ public partial class DownloadViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowFloatingButton));
         ApplyJobFilter();
 
+        if (Jobs.Count > 0)
+            EnsureSmoothTimer();
+
         if (Jobs.Count == 0 && IsPanelOpen)
             IsPanelOpen = false;
     }
@@ -1018,14 +1282,79 @@ public partial class DownloadViewModel : ObservableObject
             .ToList();
 
         if (active.Count > 0)
-            OverallPercent = active.Average(j => j.TotalPercent);
+            OverallPercent = active.Average(j => j.DisplayPercent);
         else if (Jobs.Count > 0)
-            OverallPercent = Jobs.Average(j => j.TotalPercent);
+            OverallPercent = Jobs.Average(j => j.DisplayPercent);
         else
             OverallPercent = 0;
 
         OnPropertyChanged(nameof(HasActiveJobs));
         OnPropertyChanged(nameof(ShowFloatingButton));
+    }
+
+    private DispatcherTimer? _smoothTimer;
+
+    private const double SmoothMaxStepPerTick = 0.22;
+
+    private void EnsureSmoothTimer()
+    {
+        if (_smoothTimer == null)
+        {
+            _smoothTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+            _smoothTimer.Tick += (_, _) => AdvanceSmoothProgress();
+        }
+
+        if (!_smoothTimer.IsEnabled)
+            _smoothTimer.Start();
+    }
+
+    private void AdvanceSmoothProgress()
+    {
+        if (Jobs.Count == 0)
+        {
+            _smoothTimer?.Stop();
+            return;
+        }
+
+        bool changed = false;
+
+        foreach (var job in Jobs)
+        {
+            double target = job.TotalPercent;
+            double current = job.DisplayPercent;
+
+            if (job.State == DownloadJobState.Completed ||
+                job.State == DownloadJobState.Cancelled ||
+                job.State == DownloadJobState.Failed)
+            {
+                if (Math.Abs(target - current) > 0.01)
+                {
+                    job.DisplayPercent = target;
+                    changed = true;
+                }
+                continue;
+            }
+
+            if (target <= current)
+            {
+                if (current - target > 0.4)
+                {
+                    job.DisplayPercent = target;
+                    changed = true;
+                }
+                continue;
+            }
+
+            double remaining = target - current;
+            double step = Math.Min(SmoothMaxStepPerTick,
+                                   Math.Max(0.03, remaining * 0.15));
+
+            job.DisplayPercent = current + step;
+            changed = true;
+        }
+
+        if (changed)
+            UpdateOverall();
     }
 }
 

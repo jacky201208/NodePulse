@@ -15,9 +15,6 @@ namespace NodePulse.Services
 {
     public static class MinecraftLauncher
     {
-        // ================================================================
-        // Forge installer 工具库黑名单
-        // ================================================================
         private static readonly string[] ForgeForbiddenArtifacts =
         {
             "ForgeAutoRenamingTool",
@@ -35,20 +32,12 @@ namespace NodePulse.Services
             return false;
         }
 
-        // ================================================================
-        // 本地提供的库（不校验、不下载）
-        // OptiFine 的 JSON 里会出现 optifine:OptiFine / optifine:launchwrapper-of
-        // 这两个库由 OptiFineInstaller 提前放进 libraries/，不需要校验
-        // ================================================================
         private static bool IsLocallyProvidedLibrary(string? libName)
         {
             if (string.IsNullOrEmpty(libName)) return false;
             return libName.StartsWith("optifine:", StringComparison.OrdinalIgnoreCase);
         }
 
-        // ================================================================
-        // Forge / NeoForge 互斥（精确版）
-        // ================================================================
         private static bool IsForgeOnlyArtifact(string? libName)
         {
             if (string.IsNullOrEmpty(libName)) return false;
@@ -104,35 +93,69 @@ namespace NodePulse.Services
             Timeout = TimeSpan.FromMinutes(2)
         };
 
-        public static Process Launch(string versionId, Account? account = null)
-        {
-            return LaunchAsync(versionId, account).GetAwaiter().GetResult();
-        }
-
-        public static async Task<Process> LaunchAsync(string versionId, Account? account = null)
+        public static async Task<Process> LaunchAsync(string versionId, Account? account = null,
+            IProgress<DownloadProgress>? progress = null, double stagePercentStart = 0, double stagePercentEnd = 100)
         {
             account ??= AccountService.GetCurrent();
+
+            if (account != null && account.AccountType == "microsoft" &&
+                !string.IsNullOrEmpty(account.MicrosoftRefreshToken))
+            {
+                var refreshed = await MicrosoftAuth.TryRefreshAsync(account.MicrosoftRefreshToken);
+                if (refreshed != null)
+                {
+                    account.AccessToken = refreshed.Value.accessToken;
+                }
+            }
 
             var settings = InstanceSettings.Load(versionId);
             var globalSettings = GlobalSettings.Load();
             string mcFolder = VersionScanner.MinecraftFolder;
 
             var meta = LoadAndMergeVersionMeta(mcFolder, versionId);
-            EnsureModLoaderLibraries(meta, mcFolder, versionId);
 
             bool isNeoForge = IsNeoForgeInstance(meta, versionId);
 
-            string javaPath = JavaLocator.FindJavaWithOverride(
-                GetRequireJavaMajor(meta),
-                settings.UseAutoJava ? null : settings.JavaPath
-            );
+            var javaRange = ResolveJavaRange(meta, versionId);
+            int requiredJava = javaRange.MinMajor;
+            int maxJava = javaRange.MaxMajor;
+            string javaPath;
+
+            if (!settings.UseAutoJava && !string.IsNullOrWhiteSpace(settings.JavaPath))
+            {
+                javaPath = JavaLocator.FindJavaWithOverride(requiredJava, settings.JavaPath, maxJava);
+            }
+            else
+            {
+                try
+                {
+                    javaPath = JavaLocator.FindJavaWithOverride(requiredJava, null, maxJava);
+                }
+                catch (Exception)
+                {
+                    progress?.Report(new DownloadProgress
+                    {
+                        Stage = "准备 Java 运行时",
+                        CurrentFile = $"本机缺少 Java {requiredJava}，正在自动下载..."
+                    });
+
+                    var java = await VersionDownloader.EnsureJavaRuntimeAsync(
+                        requiredJava, progress, meta.javaVersion?.component, maxJava);
+                    javaPath = java.JavaPath;
+                }
+            }
+
             if (!File.Exists(javaPath))
                 throw new Exception("找不到可用 Java 运行时，请检查实例设置");
+
+            ReportStageProgress(progress, stagePercentStart, stagePercentEnd, 15);
 
             string gameDir = Path.Combine(mcFolder, "versions", versionId);
             string libDir = Path.Combine(mcFolder, "libraries");
             string assetsDir = Path.Combine(mcFolder, "assets");
             string nativesDir = Path.Combine(gameDir, $"{versionId}-natives");
+
+            ReportStageProgress(progress, stagePercentStart, stagePercentEnd, 20);
 
             try
             {
@@ -143,24 +166,39 @@ namespace NodePulse.Services
 
             await ExtractNatives(meta, libDir, nativesDir);
 
+            ReportStageProgress(progress, stagePercentStart, stagePercentEnd, 40);
+
             var cpList = new List<string>();
             var cpSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var cpKeySeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var cpKeyIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
             void AddCp(string path, string? mavenName = null)
             {
                 if (string.IsNullOrEmpty(path)) return;
                 if (!File.Exists(path)) return;
 
+                string? key = null;
                 if (!string.IsNullOrEmpty(mavenName))
                 {
-                    var key = GetLibKeyFromName(mavenName);
-                    if (!string.IsNullOrEmpty(key) && !cpKeySeen.Add(key))
-                        return;
+                    key = GetLibKeyFromName(mavenName);
+                    if (string.IsNullOrEmpty(key)) key = null;
+                }
+
+                if (key != null && cpKeyIndex.TryGetValue(key, out int index))
+                {
+                    string oldPath = cpList[index];
+                    if (!string.Equals(oldPath, path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        cpSeen.Remove(oldPath);
+                        cpList[index] = path;
+                        cpSeen.Add(path);
+                    }
+                    return;
                 }
 
                 if (!cpSeen.Add(path)) return;
                 cpList.Add(path);
+                if (key != null) cpKeyIndex[key] = cpList.Count - 1;
             }
 
             bool isForgeBootstrap = !string.IsNullOrEmpty(meta.mainClass) &&
@@ -168,13 +206,29 @@ namespace NodePulse.Services
                     StringComparison.OrdinalIgnoreCase);
 
             string clientJar = Path.Combine(gameDir, $"{versionId}.jar");
-            if (!File.Exists(clientJar) && !string.IsNullOrEmpty(meta.inheritsFrom))
+            string? parentClientJar = null;
+            if (!string.IsNullOrEmpty(meta.inheritsFrom))
             {
-                string parentJar = Path.Combine(mcFolder, "versions",
+                parentClientJar = Path.Combine(mcFolder, "versions",
                     meta.inheritsFrom, $"{meta.inheritsFrom}.jar");
-                if (File.Exists(parentJar)) clientJar = parentJar;
             }
-            AddCp(clientJar);
+
+            bool jarIsTooSmall(string path, long minSize)
+            {
+                if (!File.Exists(path)) return true;
+                return new FileInfo(path).Length < minSize;
+            }
+
+            long expectedClientSize = meta.downloads?.client?.size ?? 0;
+            long clientMinSize = expectedClientSize > 0 ? expectedClientSize * 9 / 10 : 1024 * 1024;
+
+            if (parentClientJar != null && !jarIsTooSmall(parentClientJar, clientMinSize))
+                clientJar = parentClientJar;
+            else if (jarIsTooSmall(clientJar, clientMinSize) && parentClientJar == null
+                && meta.downloads?.client?.url != null)
+                clientJar = Path.Combine(gameDir, "vanilla-client.jar");
+
+            string primaryJar = clientJar;
 
             foreach (var lib in meta.libraries ?? new List<LibraryMeta>())
             {
@@ -196,8 +250,12 @@ namespace NodePulse.Services
                 }
             }
 
+            AddCp(clientJar);
+
             string classPathSep = PlatformHelper.ClassPathSeparator;
             string classPath = string.Join(classPathSep, cpList);
+
+            ReportStageProgress(progress, stagePercentStart, stagePercentEnd, 55);
 
             string playerName = account?.Username ?? settings.UserName ?? "Player";
             string playerUuid = !string.IsNullOrEmpty(account?.Uuid)
@@ -211,12 +269,11 @@ namespace NodePulse.Services
 
             var vars = new Dictionary<string, string>
             {
-                {"${game_directory}", gameDir},
-                {"${library_directory}", libDir},
-                {"${assets_root}", assetsDir},
                 {"${auth_player_name}", playerName},
                 {"${auth_uuid}", playerUuid},
                 {"${auth_access_token}", accessToken},
+                {"${access_token}", accessToken},
+                {"${auth_session}", accessToken},
                 {"${clientid}", isMicrosoft ? MicrosoftAuth.ClientId : ""},
                 {"${auth_xuid}", ""},
                 {"${user_type}", userType},
@@ -225,13 +282,18 @@ namespace NodePulse.Services
                 {"${version_type}", "release"},
                 {"${user_properties}", "{}"},
                 {"${natives_directory}", nativesDir},
+                {"${library_directory}", libDir},
+                {"${libraries_directory}", libDir},
+                {"${game_directory}", gameDir},
+                {"${assets_root}", assetsDir},
+                {"${game_assets}", Path.Combine(assetsDir, "virtual", "legacy")},
                 {"${launcher_name}", "nodepulse"},
                 {"${launcher_version}", "1.0"},
                 {"${resolution_width}", settings.WindowWidth.ToString()},
                 {"${resolution_height}", settings.WindowHeight.ToString()},
                 {"${classpath}", classPath},
                 {"${classpath_separator}", classPathSep},
-                {"${primary_jar}", Path.Combine(gameDir, $"{versionId}.jar")},
+                {"${primary_jar}", primaryJar},
             };
 
             int maxMem = settings.MaxMemoryMB > 0 ? settings.MaxMemoryMB : globalSettings.MaxMemoryMB;
@@ -245,8 +307,8 @@ namespace NodePulse.Services
             {
                 $"-Xms{minMem}M",
                 $"-Xmx{maxMem}M",
-                "-Duser.language=zh",
-                "-Duser.country=CN",
+                $"-Duser.language={ParseLocaleLanguage(globalSettings.GameLanguage)}",
+                $"-Duser.country={ParseLocaleCountry(globalSettings.GameLanguage)}",
             };
 
             if (account != null &&
@@ -274,23 +336,10 @@ namespace NodePulse.Services
 
             var cleanedJvm = CleanJvmPairing(parsedJvm);
 
-            bool jsonHasNativesPath = false;
-            bool jsonHasLegacyClassPath = false;
-            for (int i = 0; i < cleanedJvm.Count; i++)
-            {
-                var a = cleanedJvm[i];
-                if (a.StartsWith("-Djava.library.path=", StringComparison.OrdinalIgnoreCase))
-                    jsonHasNativesPath = true;
-                else if (a.StartsWith("-DlegacyClassPath=", StringComparison.OrdinalIgnoreCase))
-                    jsonHasLegacyClassPath = true;
-            }
+            bool jsonHasNativesPath = cleanedJvm.Any(a =>
+                a.StartsWith("-Djava.library.path=", StringComparison.OrdinalIgnoreCase));
 
             jvmArgs.AddRange(cleanedJvm);
-
-            if (isForgeBootstrap && !jsonHasLegacyClassPath)
-            {
-                jvmArgs.Add($"-DlegacyClassPath={classPath}");
-            }
 
             if (!jsonHasNativesPath)
             {
@@ -298,15 +347,34 @@ namespace NodePulse.Services
             }
 
             List<string> gameArgs = new List<string>();
-            if (meta.arguments != null && meta.arguments.game != null)
+
+            if (!string.IsNullOrEmpty(meta.minecraftArguments))
+            {
+                var oldParts = SplitArgLine(meta.minecraftArguments);
+                foreach (var p in oldParts)
+                {
+                    gameArgs.Add(ReplaceVars(p, vars));
+                }
+
+                if (!gameArgs.Any(a => a == "--height"))
+                {
+                    gameArgs.Add("--height");
+                    gameArgs.Add(vars["${resolution_height}"]);
+                }
+                if (!gameArgs.Any(a => a == "--width"))
+                {
+                    gameArgs.Add("--width");
+                    gameArgs.Add(vars["${resolution_width}"]);
+                }
+            }
+
+            if (meta.arguments?.game != null && meta.arguments.game.Count > 0)
             {
                 var parsedGame = ParseArgumentList(meta.arguments.game, vars, isJvmList: false);
 
-                var keySeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < parsedGame.Count; i++)
                 {
                     string arg = parsedGame[i];
-
                     if (arg == "--demo") continue;
                     if (arg.StartsWith("--quickPlay", StringComparison.OrdinalIgnoreCase)) continue;
 
@@ -315,36 +383,31 @@ namespace NodePulse.Services
                         bool hasValue = i + 1 < parsedGame.Count && !parsedGame[i + 1].StartsWith("--");
                         if (hasValue)
                         {
-                            if (!keySeen.Add(arg))
+                            string value = parsedGame[i + 1];
+                            int existIdx = gameArgs.FindIndex(a => a == arg);
+                            if (existIdx >= 0 && existIdx + 1 < gameArgs.Count)
                             {
+                                if (arg != "--tweakClass")
+                                {
+                                    gameArgs[existIdx + 1] = value;
+                                }
                                 i++;
                                 continue;
                             }
                             gameArgs.Add(arg);
-                            gameArgs.Add(parsedGame[i + 1]);
+                            gameArgs.Add(value);
                             i++;
-                            continue;
                         }
                         else
                         {
-                            if (!keySeen.Add(arg)) continue;
-                            gameArgs.Add(arg);
-                            continue;
+                            if (!gameArgs.Contains(arg))
+                                gameArgs.Add(arg);
                         }
                     }
                     else
                     {
                         gameArgs.Add(arg);
                     }
-                }
-            }
-            else if (!string.IsNullOrEmpty(meta.minecraftArguments))
-            {
-                var oldParts = SplitArgLine(meta.minecraftArguments);
-                foreach (var p in oldParts)
-                {
-                    string val = ReplaceVars(p, vars);
-                    gameArgs.Add(val);
                 }
             }
 
@@ -364,18 +427,39 @@ namespace NodePulse.Services
                 gameArgs.AddRange(SplitArgLine(settings.GameArgs));
             }
 
+            if (settings.Fullscreen || globalSettings.FullscreenLaunch)
+            {
+                if (!gameArgs.Any(a => a == "--fullscreen"))
+                    gameArgs.Add("--fullscreen");
+            }
+
+            var autoJoinServer = GetAutoJoinServer(settings, globalSettings);
+            if (!string.IsNullOrEmpty(autoJoinServer))
+            {
+                var parts = autoJoinServer.Split(':');
+                if (!gameArgs.Any(a => a == "--server"))
+                {
+                    gameArgs.Add("--server");
+                    gameArgs.Add(parts[0]);
+                }
+                if (parts.Length > 1 && !gameArgs.Any(a => a == "--port"))
+                {
+                    gameArgs.Add("--port");
+                    gameArgs.Add(parts[1]);
+                }
+            }
+
             string mainClass = meta.mainClass;
             if (string.IsNullOrEmpty(mainClass))
                 throw new Exception("版本 JSON 缺少 mainClass 字段，无法启动");
 
+            ReportStageProgress(progress, stagePercentStart, stagePercentEnd, 70);
+
             var allArgs = new List<string>();
             allArgs.AddRange(jvmArgs);
 
-            if (!isForgeBootstrap)
-            {
-                allArgs.Add("-cp");
-                allArgs.Add(classPath);
-            }
+            allArgs.Add("-cp");
+            allArgs.Add(classPath);
 
             allArgs.Add(mainClass);
             allArgs.AddRange(gameArgs);
@@ -404,7 +488,6 @@ namespace NodePulse.Services
                 $"=== Classpath ({cpList.Count} entries, sep='{classPathSep}') ==={Environment.NewLine}{classPath}{Environment.NewLine}" +
                 $"=== Args ==={Environment.NewLine}{argumentText}{Environment.NewLine}");
 
-            // ★ 从全局设置读游戏内语言
             string langCode = string.IsNullOrEmpty(globalSettings.GameLanguage)
                 ? "zh_CN"
                 : globalSettings.GameLanguage;
@@ -441,6 +524,16 @@ namespace NodePulse.Services
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
+
+            string? javaHome = Path.GetDirectoryName(Path.GetDirectoryName(realJavaExe));
+            if (!string.IsNullOrEmpty(javaHome))
+            {
+                string? existingPath = psi.EnvironmentVariables["PATH"];
+                psi.EnvironmentVariables["PATH"] = string.IsNullOrEmpty(existingPath)
+                    ? javaHome
+                    : existingPath + ";" + javaHome;
+            }
+            psi.EnvironmentVariables["APPDATA"] = mcFolder;
 
             foreach (var a in allArgs)
                 psi.ArgumentList.Add(a);
@@ -480,11 +573,12 @@ namespace NodePulse.Services
                 }
             };
 
+            ReportStageProgress(progress, stagePercentStart, stagePercentEnd, 90);
+
             proc.Start();
             proc.BeginOutputReadLine();
             proc.BeginErrorReadLine();
 
-            // ★ 累加启动次数并保存（进程成功起来后才算一次）
             try
             {
                 settings.LaunchCount++;
@@ -497,10 +591,6 @@ namespace NodePulse.Services
 
             return proc;
         }
-
-        // ================================================================
-        // jvm 参数配对清理
-        // ================================================================
 
         private static List<string> CleanJvmPairing(List<string> input)
         {
@@ -556,15 +646,6 @@ namespace NodePulse.Services
             return true;
         }
 
-        // ================================================================
-        // ★ 游戏内语言（读取全局设置，写 options.txt）
-        // ================================================================
-
-        /// <summary>
-        /// 确保 options.txt 里的 lang 字段是用户指定的语言。
-        /// 
-        /// MC 的 options.txt 用的小写下划线格式（如 zh_cn、en_us）。
-        /// </summary>
         private static void EnsureGameLanguage(string gameDir, string langCode)
         {
             try
@@ -572,9 +653,6 @@ namespace NodePulse.Services
                 if (string.IsNullOrEmpty(langCode))
                     langCode = "zh_CN";
 
-                // 转成 MC 格式：小写 + 下划线
-                // zh_CN → zh_cn
-                // pt_BR → pt_br
                 var mcLangCode = langCode.ToLowerInvariant().Replace('-', '_');
                 var langLine = "lang:" + mcLangCode;
 
@@ -609,7 +687,6 @@ namespace NodePulse.Services
 
                 if (existingLangIndex >= 0)
                 {
-                    // 已有 lang 行：内容相同 → 跳过；不同 → 替换
                     var existingValue = lines[existingLangIndex].TrimEnd('\r')
                         .Substring("lang:".Length).Trim();
 
@@ -621,7 +698,6 @@ namespace NodePulse.Services
                 }
                 else
                 {
-                    // 加一行
                     var sb = new System.Text.StringBuilder();
                     sb.Append(content);
                     if (content.Length > 0 && !content.EndsWith("\n"))
@@ -635,9 +711,31 @@ namespace NodePulse.Services
             catch { }
         }
 
-        // ================================================================
-        // 启动前校验
-        // ================================================================
+        private static string ParseLocaleLanguage(string langCode)
+        {
+            if (string.IsNullOrEmpty(langCode)) return "zh";
+            var normalized = langCode.Replace('-', '_');
+            var idx = normalized.IndexOf('_');
+            return idx > 0 ? normalized.Substring(0, idx).ToLowerInvariant() : normalized.ToLowerInvariant();
+        }
+
+        private static string ParseLocaleCountry(string langCode)
+        {
+            if (string.IsNullOrEmpty(langCode)) return "CN";
+            var normalized = langCode.Replace('-', '_');
+            var idx = normalized.IndexOf('_');
+            return idx > 0 && idx + 1 < normalized.Length
+                ? normalized.Substring(idx + 1).ToUpperInvariant()
+                : "CN";
+        }
+
+        private static string GetAutoJoinServer(InstanceSettings instanceSettings, GlobalSettings globalSettings)
+        {
+            if (instanceSettings.OverrideAutoJoinServer)
+                return instanceSettings.AutoJoinServerOverride?.Trim() ?? "";
+
+            return globalSettings.AutoJoinServer?.Trim() ?? "";
+        }
 
         public static async Task ValidateAndRepairAsync(
             string versionId,
@@ -646,7 +744,6 @@ namespace NodePulse.Services
             string mcFolder = VersionScanner.MinecraftFolder;
 
             var meta = LoadAndMergeVersionMeta(mcFolder, versionId);
-            EnsureModLoaderLibraries(meta, mcFolder, versionId);
 
             bool isNeoForge = IsNeoForgeInstance(meta, versionId);
 
@@ -662,20 +759,49 @@ namespace NodePulse.Services
 
             string versionDir = Path.Combine(mcFolder, "versions", versionId);
             string clientJar = Path.Combine(versionDir, $"{versionId}.jar");
-            string actualClientJar = clientJar;
 
-            if (!File.Exists(clientJar) && !string.IsNullOrEmpty(meta.inheritsFrom))
+            var clientJarSize = meta.downloads?.client?.size ?? 0;
+            var clientJarMinSize = clientJarSize > 0 ? clientJarSize * 9 / 10 : 1024 * 1024;
+
+            if (!string.IsNullOrEmpty(meta.inheritsFrom))
             {
                 string parentJar = Path.Combine(mcFolder, "versions",
                     meta.inheritsFrom, $"{meta.inheritsFrom}.jar");
-                if (File.Exists(parentJar))
-                    actualClientJar = parentJar;
+
+                if (File.Exists(parentJar) &&
+                    new FileInfo(parentJar).Length >= clientJarMinSize)
+                    clientJar = parentJar;
             }
 
-            if (!File.Exists(actualClientJar))
+            bool needClientJar = false;
+            if (!File.Exists(clientJar))
+            {
+                needClientJar = true;
+            }
+            else
+            {
+                var fi = new FileInfo(clientJar);
+                if (fi.Length < clientJarMinSize)
+                {
+                    if (string.IsNullOrEmpty(meta.inheritsFrom))
+                    {
+                        string vanillaFallback = Path.Combine(versionDir, "vanilla-client.jar");
+                        clientJar = vanillaFallback;
+                        if (!File.Exists(vanillaFallback))
+                            needClientJar = true;
+                        else if (new FileInfo(vanillaFallback).Length < clientJarMinSize)
+                            needClientJar = true;
+                    }
+                    else
+                    {
+                        needClientJar = true;
+                    }
+                }
+            }
+
+            if (needClientJar)
             {
                 var url = meta.downloads?.client?.url;
-                var size = meta.downloads?.client?.size ?? 0;
                 if (!string.IsNullOrEmpty(url))
                 {
                     missing.Add(new DownloadTask
@@ -683,7 +809,7 @@ namespace NodePulse.Services
                         Url = url,
                         Target = clientJar,
                         Name = $"{versionId} 客户端 jar",
-                        MinSize = size > 0 ? size * 9 / 10 : 1024 * 1024
+                        MinSize = clientJarMinSize
                     });
                 }
             }
@@ -697,8 +823,10 @@ namespace NodePulse.Services
                 if (IsForbiddenForgeArtifact(lib.name)) continue;
                 if (IsCrossLoaderConflict(lib.name, isNeoForge)) continue;
 
-                // ★ 跳过 OptiFine 本地提供的库
                 if (IsLocallyProvidedLibrary(lib.name)) continue;
+
+                bool isNativeOnlyLib = lib.downloads?.artifact?.path == null
+                    && lib.natives != null;
 
                 string? libTarget = null;
                 string? libUrl = null;
@@ -711,7 +839,7 @@ namespace NodePulse.Services
                     libUrl = lib.downloads.artifact.url;
                     libSize = lib.downloads.artifact.size;
                 }
-                else if (!string.IsNullOrEmpty(lib.name))
+                else if (!isNativeOnlyLib && !string.IsNullOrEmpty(lib.name))
                 {
                     var (relPath, url) = BuildMavenPath(lib.name, lib.url);
                     if (!string.IsNullOrEmpty(relPath))
@@ -750,11 +878,49 @@ namespace NodePulse.Services
                         MinSize = libSize > 0 ? libSize * 9 / 10 : 20 * 1024
                     });
                 }
+
+                if (lib.natives != null && lib.downloads?.classifiers != null)
+                {
+                    var nativesKey = PlatformHelper.NativesKey;
+                    if (lib.natives.TryGetValue(nativesKey, out var nativeClassifier) &&
+                        lib.downloads.classifiers.TryGetValue(nativeClassifier, out var nativeArt) &&
+                        nativeArt.path != null)
+                    {
+                        string nTarget = Path.Combine(libDir,
+                            nativeArt.path.Replace('/', Path.DirectorySeparatorChar));
+                        string? nUrl = nativeArt.url;
+                        long nSize = nativeArt.size;
+
+                        if (!string.IsNullOrEmpty(nUrl))
+                        {
+                            bool needNative = false;
+                            if (!File.Exists(nTarget))
+                            {
+                                needNative = true;
+                            }
+                            else
+                            {
+                                var nfi = new FileInfo(nTarget);
+                                long nMinSize = nSize > 0 ? nSize * 9 / 10 : 20 * 1024;
+                                if (nfi.Length < nMinSize)
+                                    needNative = true;
+                            }
+
+                            if (needNative)
+                            {
+                                missing.Add(new DownloadTask
+                                {
+                                    Url = nUrl,
+                                    Target = nTarget,
+                                    Name = Path.GetFileName(nTarget),
+                                    MinSize = nSize > 0 ? nSize * 9 / 10 : 20 * 1024
+                                });
+                            }
+                        }
+                    }
+                }
             }
 
-            // ============================================================
-            // assets：索引不存在 → 先同步下载索引，再扫描 objects
-            // ============================================================
             try
             {
                 string? assetIndexId = meta.assetIndex?.id;
@@ -882,10 +1048,6 @@ namespace NodePulse.Services
             }
         }
 
-        // ================================================================
-        // natives 过滤
-        // ================================================================
-
         private static bool NativeClassifierMatches(string libName)
         {
             if (string.IsNullOrEmpty(libName)) return true;
@@ -928,8 +1090,6 @@ namespace NodePulse.Services
             return expected.Any(e => classifier.Equals(e, StringComparison.OrdinalIgnoreCase));
         }
 
-        // ===================== authlib-injector =====================
-
         private static async Task<string?> EnsureAuthlibInjectorAsync()
         {
             string path = Path.Combine(AppContext.BaseDirectory, "authlib-injector.jar");
@@ -966,166 +1126,6 @@ namespace NodePulse.Services
                 return path;
             }
             catch { return null; }
-        }
-
-        // ===================== 辅助方法 =====================
-
-        private static void EnsureModLoaderLibraries(
-            VersionMetaFull meta, string mcFolder, string versionId)
-        {
-            meta.libraries ??= new List<LibraryMeta>();
-
-            var existingNames = new HashSet<string>(
-                meta.libraries.Select(l => l.name),
-                StringComparer.OrdinalIgnoreCase);
-
-            string mainClass = meta.mainClass ?? "";
-
-            if (mainClass.StartsWith("net.fabricmc", StringComparison.OrdinalIgnoreCase) ||
-                mainClass.StartsWith("org.quiltmc", StringComparison.OrdinalIgnoreCase))
-            {
-                EnsureLibrariesByPrefix(meta, existingNames, mcFolder,
-                    new[] { "net.fabricmc", "org.quiltmc" }, isNeoForge: false);
-            }
-            else if (mainClass.StartsWith("cpw.mods", StringComparison.OrdinalIgnoreCase) ||
-                     mainClass.Contains("forge", StringComparison.OrdinalIgnoreCase) ||
-                     mainClass.Contains("bootstraplauncher", StringComparison.OrdinalIgnoreCase))
-            {
-                bool isNeoForge = IsNeoForgeInstance(meta, versionId);
-
-                if (isNeoForge)
-                {
-                    EnsureLibrariesByPrefix(meta, existingNames, mcFolder,
-                        new[] { "net.neoforged", "cpw.mods",
-                                "net.sf.jopt-simple", "com.electronwill.night-config",
-                                "org.jline", "org.apache.maven", "net.jodah",
-                                "net.minecrell" },
-                        isNeoForge);
-                }
-                else
-                {
-                    EnsureLibrariesByPrefix(meta, existingNames, mcFolder,
-                        new[] { "net.minecraftforge", "cpw.mods",
-                                "net.sf.jopt-simple", "com.electronwill.night-config",
-                                "org.jline", "org.apache.maven", "net.jodah",
-                                "net.minecrell" },
-                        isNeoForge);
-                }
-
-                EnsureLibrariesByPrefix(meta, existingNames, mcFolder,
-                    new[] { "org.spongepowered", "org.ow2.asm", "com.google.guava",
-                            "org.apache.commons", "org.apache.logging.log4j",
-                            "org.slf4j", "org.openjdk.nashorn" },
-                    isNeoForge);
-            }
-            else if (mainClass.Equals("net.minecraft.launchwrapper.Launch",
-                StringComparison.OrdinalIgnoreCase))
-            {
-                // OptiFine 独立版：靠 EnsureVanillaLibrariesIfMissing 补
-            }
-        }
-
-        private static void EnsureLibrariesByPrefix(
-            VersionMetaFull meta,
-            HashSet<string> existingNames,
-            string mcFolder,
-            string[] prefixes,
-            bool isNeoForge)
-        {
-            string libRoot = Path.Combine(mcFolder, "libraries");
-
-            var existingGAs = new HashSet<string>(
-                meta.libraries.Select(l => GetGroupArtifactFromName(l.name)),
-                StringComparer.OrdinalIgnoreCase);
-
-            foreach (var prefix in prefixes)
-            {
-                string prefixPath = prefix.Replace('.', Path.DirectorySeparatorChar);
-                string prefixDir = Path.Combine(libRoot, prefixPath);
-                if (!Directory.Exists(prefixDir)) continue;
-
-                foreach (var jar in SafeEnumerateJars(prefixDir, 6))
-                {
-                    string rel = Path.GetRelativePath(libRoot, jar);
-                    string[] parts = rel.Split(Path.DirectorySeparatorChar);
-
-                    if (parts.Length < 4) continue;
-
-                    string fileName = parts[parts.Length - 1];
-                    string version = parts[parts.Length - 2];
-                    string artifact = parts[parts.Length - 3];
-                    string group = string.Join(".", parts.Take(parts.Length - 3));
-
-                    string mavenName = $"{group}:{artifact}:{version}";
-                    string ga = $"{group}:{artifact}";
-
-                    if (IsForbiddenForgeArtifact(rel)) continue;
-                    if (IsForbiddenForgeArtifact(mavenName)) continue;
-
-                    if (IsCrossLoaderConflict(mavenName, isNeoForge)) continue;
-
-                    if (existingNames.Contains(mavenName)) continue;
-                    if (existingGAs.Contains(ga)) continue;
-
-                    string fnLower = fileName.ToLowerInvariant();
-                    if (fnLower.Contains("-sources") ||
-                        fnLower.Contains("-javadoc") ||
-                        fnLower.Contains("-natives-"))
-                        continue;
-
-                    string verLower = version.ToLowerInvariant();
-                    if (verLower.Contains("alpha") ||
-                        verLower.Contains("beta") ||
-                        verLower.Contains("snapshot"))
-                        continue;
-
-                    meta.libraries.Add(new LibraryMeta
-                    {
-                        name = mavenName,
-                        downloads = new LibraryDownloadsMeta
-                        {
-                            artifact = new ArtifactMeta
-                            {
-                                path = rel.Replace(Path.DirectorySeparatorChar, '/'),
-                                url = "",
-                                sha1 = "",
-                                size = 0
-                            }
-                        }
-                    });
-                    existingNames.Add(mavenName);
-                    existingGAs.Add(ga);
-                }
-            }
-        }
-
-        private static string GetGroupArtifactFromName(string mavenName)
-        {
-            if (string.IsNullOrEmpty(mavenName)) return "";
-            var name = mavenName;
-            var atIdx = name.IndexOf('@');
-            if (atIdx >= 0) name = name.Substring(0, atIdx);
-            var parts = name.Split(':');
-            if (parts.Length < 2) return name;
-            return $"{parts[0]}:{parts[1]}";
-        }
-
-        private static IEnumerable<string> SafeEnumerateJars(string dir, int maxDepth)
-        {
-            if (maxDepth < 0) yield break;
-
-            IEnumerable<string> files = Array.Empty<string>();
-            IEnumerable<string> subs = Array.Empty<string>();
-
-            try { files = Directory.GetFiles(dir, "*.jar"); } catch { }
-            try { subs = Directory.GetDirectories(dir); } catch { }
-
-            foreach (var f in files)
-                yield return f;
-
-            foreach (var s in subs)
-                foreach (var f in SafeEnumerateJars(s, maxDepth - 1))
-                    yield return f;
         }
 
         private static string InferLibraryPath(string libRoot, string mavenName)
@@ -1200,10 +1200,6 @@ namespace NodePulse.Services
             }
         }
 
-        // ================================================================
-        // 版本链合并
-        // ================================================================
-
         private static VersionMetaFull LoadAndMergeVersionMeta(string mcFolder, string versionId)
         {
             var chain = new List<VersionMetaFull>();
@@ -1213,6 +1209,19 @@ namespace NodePulse.Services
             while (!string.IsNullOrEmpty(current) && visited.Add(current))
             {
                 string jsonPath = Path.Combine(mcFolder, "versions", current, $"{current}.json");
+                if (!File.Exists(jsonPath))
+                {
+                    string? parentDir = chain.Count > 0
+                        ? Path.Combine(mcFolder, "versions", chain[0].id!)
+                        : null;
+                    if (parentDir != null)
+                    {
+                        string sidecarPath = Path.Combine(parentDir, $"inherits-{current}.json");
+                        if (File.Exists(sidecarPath))
+                            jsonPath = sidecarPath;
+                    }
+                }
+
                 if (!File.Exists(jsonPath))
                     throw new FileNotFoundException($"版本 JSON 不存在：{jsonPath}");
 
@@ -1256,26 +1265,72 @@ namespace NodePulse.Services
                     merged.assetIndex = m.assetIndex;
                 if (merged.javaVersion == null && m.javaVersion != null && m.javaVersion.majorVersion > 0)
                     merged.javaVersion = m.javaVersion;
-                if (merged.downloads == null && m.downloads != null)
-                    merged.downloads = m.downloads;
+                if (string.IsNullOrEmpty(merged.inheritsFrom) && !string.IsNullOrEmpty(m.inheritsFrom))
+                    merged.inheritsFrom = m.inheritsFrom;
             }
-            merged.inheritsFrom = null;
 
-            var allLibs = new List<LibraryMeta>();
-            for (int i = chain.Count - 1; i >= 0; i--)
+            if (merged.downloads == null)
             {
-                if (chain[i].libraries != null)
-                    allLibs.AddRange(chain[i].libraries!);
+                for (int i = 0; i < chain.Count; i++)
+                {
+                    if (chain[i].downloads != null)
+                    {
+                        merged.downloads = chain[i].downloads;
+                        break;
+                    }
+                }
+            }
+
+            if (merged.downloads?.client == null)
+            {
+                for (int i = 0; i < chain.Count; i++)
+                {
+                    var c = chain[i].downloads?.client;
+                    if (c != null && !string.IsNullOrEmpty(c.url))
+                    {
+                        merged.downloads ??= new DownloadsMeta();
+                        merged.downloads.client = c;
+                        break;
+                    }
+                }
+            }
+
+            List<LibraryMeta> allLibs = new List<LibraryMeta>();
+            for (int i = 0; i < chain.Count; i++)
+            {
+                var libs = chain[i].libraries;
+                if (libs == null) continue;
+
+                var lastIndexOfKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                for (int k = 0; k < libs.Count; k++)
+                {
+                    var key = GetLibKeyFromName(libs[k].name);
+                    if (!string.IsNullOrEmpty(key)) lastIndexOfKey[key] = k;
+                }
+
+                for (int k = 0; k < libs.Count; k++)
+                {
+                    var key = GetLibKeyFromName(libs[k].name);
+                    if (!string.IsNullOrEmpty(key) && lastIndexOfKey[key] != k)
+                        continue;
+                    allLibs.Add(libs[k]);
+                }
             }
 
             if (allLibs.Count > 0)
             {
-                var keyLastIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var keyFirstIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < allLibs.Count; i++)
                 {
                     var key = GetLibKeyFromName(allLibs[i].name);
-                    if (!string.IsNullOrEmpty(key))
-                        keyLastIndex[key] = i;
+                    if (string.IsNullOrEmpty(key)) continue;
+                    if (!keyFirstIndex.ContainsKey(key))
+                    {
+                        keyFirstIndex[key] = i;
+                        continue;
+                    }
+                    if (!ShouldLoadLibrary(allLibs[keyFirstIndex[key]]) && ShouldLoadLibrary(allLibs[i]))
+                        keyFirstIndex[key] = i;
                 }
 
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1288,7 +1343,8 @@ namespace NodePulse.Services
                         finalLibs.Add(allLibs[i]);
                         continue;
                     }
-                    if (keyLastIndex[key] != i) continue;
+                    if (keyFirstIndex.ContainsKey(key) && keyFirstIndex[key] != i)
+                        continue;
                     if (seen.Add(key)) finalLibs.Add(allLibs[i]);
                 }
                 merged.libraries = finalLibs;
@@ -1296,7 +1352,7 @@ namespace NodePulse.Services
 
             var mergedJvm = new List<object>();
             var mergedGame = new List<object>();
-            for (int i = chain.Count - 1; i >= 0; i--)
+            for (int i = 0; i < chain.Count; i++)
             {
                 var m = chain[i];
                 if (m.arguments?.jvm != null) mergedJvm.AddRange(m.arguments.jvm);
@@ -1314,10 +1370,6 @@ namespace NodePulse.Services
 
             return merged;
         }
-
-        // ================================================================
-        // 运行时补齐原版库 + launchwrapper
-        // ================================================================
 
         private static void EnsureVanillaLibrariesIfMissing(
             VersionMetaFull meta, string mcFolder, string versionId)
@@ -1343,9 +1395,10 @@ namespace NodePulse.Services
             bool hasLog4jCore = existingKeys.Contains("org.apache.logging.log4j:log4j-core");
             bool hasJoptSimple = existingKeys.Contains("net.sf.jopt-simple:jopt-simple");
 
+            TryMergeFromDiskVanilla(meta, mcFolder, versionId, existingKeys);
+
             if (!hasLog4jCore || !hasJoptSimple)
             {
-                TryMergeFromDiskVanilla(meta, mcFolder, versionId, existingKeys);
                 EnsureFallbackLibs(meta, existingKeys);
             }
 
@@ -1355,10 +1408,6 @@ namespace NodePulse.Services
             }
         }
 
-        /// <summary>
-        /// OptiFine 独立版需要 launchwrapper 本体。
-        /// 如果 installer 生成的 JSON 里没写，硬编码补上。
-        /// </summary>
         private static void EnsureLaunchwrapperLibs(
             VersionMetaFull meta, HashSet<string> existingKeys)
         {
@@ -1470,15 +1519,46 @@ namespace NodePulse.Services
                     return false;
 
                 int added = 0;
+                var indexByKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < meta.libraries.Count; i++)
+                {
+                    var k = GetLibKeyFromName(meta.libraries[i].name);
+                    if (!string.IsNullOrEmpty(k)) indexByKey[k] = i;
+                }
+
                 foreach (var lib in vanillaMeta.libraries)
                 {
                     if (IsForbiddenForgeArtifact(lib.name)) continue;
+                    if (!ShouldLoadLibrary(lib)) continue;
 
                     var key = GetLibKeyFromName(lib.name);
                     if (string.IsNullOrEmpty(key)) continue;
+
+                    if (indexByKey.TryGetValue(key, out int idx))
+                    {
+                        var existing = meta.libraries[idx];
+                        bool hasNatives = lib.natives != null && lib.natives.Count > 0;
+
+                        // 原版 JSON 中 lwjgl 等库会以「主 jar 条目 + natives 条目」两条记录出现，
+                        // 需把 natives/classifiers 合并进同 key 条目，否则原生库字段会丢失
+                        if (hasNatives && ShouldLoadLibrary(existing))
+                        {
+                            existing.natives ??= lib.natives;
+                            existing.downloads ??= new LibraryDownloadsMeta();
+                            existing.downloads.classifiers ??= lib.downloads?.classifiers;
+                            existing.extract ??= lib.extract;
+                            continue;
+                        }
+
+                        if (ShouldLoadLibrary(existing)) continue;
+                        meta.libraries[idx] = lib;
+                        continue;
+                    }
+
                     if (!existingKeys.Add(key)) continue;
 
                     meta.libraries.Add(lib);
+                    indexByKey[key] = meta.libraries.Count - 1;
                     added++;
                 }
 
@@ -1692,10 +1772,24 @@ namespace NodePulse.Services
             return allow;
         }
 
+        private static void ReportStageProgress(IProgress<DownloadProgress>? progress,
+            double stageStart, double stageEnd, double internalPercent)
+        {
+            if (progress == null) return;
+            progress.Report(new DownloadProgress
+            {
+                Done = (int)internalPercent,
+                Total = 100,
+                StagePercentStart = stageStart,
+                StagePercentEnd = stageEnd
+            });
+        }
+
         private static async Task ExtractNatives(VersionMetaFull meta, string libFolder, string outputNativesDir)
         {
             Directory.CreateDirectory(outputNativesDir);
 
+            var existFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var jobs = new List<(string JarPath, List<string> Excludes)>();
 
             foreach (var lib in meta.libraries ?? new List<LibraryMeta>())
@@ -1725,48 +1819,67 @@ namespace NodePulse.Services
                 if (!lib.downloads.classifiers.TryGetValue(nativeClassifier, out var art)) continue;
                 if (art.path == null) continue;
 
-                string oldJarPath = Path.Combine(libFolder,
+                string classifierJarPath = Path.Combine(libFolder,
                     art.path.Replace('/', Path.DirectorySeparatorChar));
-                if (!File.Exists(oldJarPath)) continue;
+                if (!File.Exists(classifierJarPath)) continue;
 
-                jobs.Add((oldJarPath, lib.extract?.exclude ?? new List<string>()));
+                jobs.Add((classifierJarPath, lib.extract?.exclude ?? new List<string>()));
             }
 
             foreach (var job in jobs)
-                await ExtractNativeJar(job.JarPath, outputNativesDir, job.Excludes);
-        }
-
-        private static async Task ExtractNativeJar(string jarFile, string outDir, List<string> excludes)
-        {
-            try
             {
-                using var za = ZipFile.OpenRead(jarFile);
-                foreach (var entry in za.Entries)
+                try
                 {
-                    if (string.IsNullOrEmpty(entry.Name)) continue;
+                    using var za = ZipFile.OpenRead(job.JarPath);
+                    foreach (var entry in za.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
 
-                    bool skip = excludes.Any(ex => entry.FullName.EndsWith(ex, StringComparison.OrdinalIgnoreCase));
-                    if (skip) continue;
+                        bool skip = job.Excludes.Any(ex => entry.FullName.EndsWith(ex, StringComparison.OrdinalIgnoreCase));
+                        if (skip) continue;
 
-                    string fnLower = entry.Name.ToLowerInvariant();
-                    bool isNative =
-                        fnLower.EndsWith(".dll") ||
-                        fnLower.EndsWith(".so") ||
-                        fnLower.EndsWith(".dylib");
+                        string fnLower = entry.Name.ToLowerInvariant();
+                        bool isNative =
+                            fnLower.EndsWith(".dll") ||
+                            fnLower.EndsWith(".so") ||
+                            fnLower.EndsWith(".dylib");
+                        if (!isNative) continue;
 
-                    if (!isNative) continue;
+                        string outPath = Path.Combine(outputNativesDir, entry.Name);
+                        existFiles.Add(outPath);
 
-                    string outPath = Path.Combine(outDir, entry.Name);
-                    var dir = Path.GetDirectoryName(outPath);
-                    if (string.IsNullOrEmpty(dir)) continue;
-                    Directory.CreateDirectory(dir);
+                        var originalFile = new FileInfo(outPath);
+                        if (originalFile.Exists)
+                        {
+                            if (originalFile.Length == entry.Length)
+                                continue;
 
-                    await using var fs = new FileStream(outPath, FileMode.Create, FileAccess.Write);
-                    await using var es = entry.Open();
-                    await es.CopyToAsync(fs);
+                            try { File.Delete(outPath); }
+                            catch (UnauthorizedAccessException)
+                            {
+                                break;
+                            }
+                        }
+
+                        var dir = Path.GetDirectoryName(outPath);
+                        if (string.IsNullOrEmpty(dir)) continue;
+                        Directory.CreateDirectory(dir);
+
+                        await using var fs = new FileStream(outPath, FileMode.Create, FileAccess.Write);
+                        await using var es = entry.Open();
+                        await es.CopyToAsync(fs);
+                    }
                 }
+                catch { }
             }
-            catch { }
+
+            foreach (var filePath in Directory.EnumerateFiles(outputNativesDir))
+            {
+                if (existFiles.Contains(filePath)) continue;
+                try { File.Delete(filePath); }
+                catch (UnauthorizedAccessException) { return; }
+                catch { }
+            }
         }
 
         private static bool ShouldLoadLibrary(LibraryMeta lib)
@@ -1800,11 +1913,72 @@ namespace NodePulse.Services
             return allow;
         }
 
+        public static int GetRequiredJavaMajor(string versionId)
+        {
+            try
+            {
+                var meta = LoadAndMergeVersionMeta(
+                    VersionScanner.MinecraftFolder, versionId);
+                return GetRequireJavaMajor(meta);
+            }
+            catch
+            {
+                return JavaRequirementHelper.GetRequiredJavaFor(versionId);
+            }
+        }
+
+        public static (int min, int max) GetJavaRangeFor(string versionId)
+        {
+            try
+            {
+                var meta = LoadAndMergeVersionMeta(
+                    VersionScanner.MinecraftFolder, versionId);
+                var range = ResolveJavaRange(meta, versionId);
+                return (range.MinMajor, range.MaxMajor);
+            }
+            catch
+            {
+                return (JavaRequirementHelper.GetMinJavaFor(versionId),
+                        JavaRequirementHelper.GetMaxJavaFor(versionId));
+            }
+        }
+
+        private static JavaVersionRange ResolveJavaRange(VersionMetaFull meta, string versionId)
+        {
+            var libraryNames = meta.libraries?
+                .Select(l => l.name ?? "")
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .ToList() ?? new List<string>();
+
+            var loaderInfo = JavaRequirementHelper.ResolveLoaderInfo(
+                versionId, meta.inheritsFrom, libraryNames,
+                meta.mainClass, meta.minecraftArguments);
+
+            var requirementVersion = string.IsNullOrEmpty(loaderInfo.mcVersion)
+                ? versionId
+                : loaderInfo.mcVersion;
+
+            var loaderType = string.IsNullOrEmpty(loaderInfo.loaderType)
+                ? null
+                : loaderInfo.loaderType;
+
+            var loaderVersion = string.IsNullOrEmpty(loaderInfo.loaderVersion)
+                ? null
+                : loaderInfo.loaderVersion;
+
+            return JavaRequirementHelper.GetRequirement(
+                requirementVersion,
+                loaderType,
+                loaderVersion,
+                JavaRequirementHelper.IsOptiFine(versionId, meta.mainClass),
+                GetRequireJavaMajor(meta));
+        }
+
         private static int GetRequireJavaMajor(VersionMetaFull meta)
         {
             if (meta.javaVersion != null && meta.javaVersion.majorVersion > 0)
                 return meta.javaVersion.majorVersion;
-            return 17;
+            return JavaRequirementHelper.GetRequiredJavaFor(meta.id);
         }
 
         private static string ReplaceVars(string input, Dictionary<string, string> vars)
@@ -1843,6 +2017,7 @@ namespace NodePulse.Services
         public class JavaRequirement
         {
             public int majorVersion { get; set; }
+            public string? component { get; set; }
         }
 
         public class ArgumentsMeta

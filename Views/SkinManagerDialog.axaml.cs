@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -12,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using NodePulse.Models;
+using NodePulse.Services;
 
 namespace NodePulse.Views;
 
@@ -26,12 +26,6 @@ public partial class SkinItem : ObservableObject
 
 public partial class SkinManagerDialog : Window
 {
-    /// <summary>
-    /// null        → 取消
-    /// ""          → 默认 Steve
-    /// "__alex__"  → 默认 Alex
-    /// 绝对路径    → 本地皮肤
-    /// </summary>
     public string? SelectedSkinPath { get; private set; }
 
     private readonly Account _account;
@@ -45,9 +39,6 @@ public partial class SkinManagerDialog : Window
 
     public SkinManagerDialog(Account account) : this()
     {
-        // 因为无参构造已经执行了 InitializeComponent，
-        // 直接覆盖 account 引用即可
-        // 下面用反射 field 赋值不可行（readonly），改成在 LoadAll 时读取
         _accountOverride = account;
     }
 
@@ -57,11 +48,16 @@ public partial class SkinManagerDialog : Window
 
     private async Task LoadAllAsync()
     {
-        var builtIn = new ObservableCollection<SkinItem>
+        var builtIn = new ObservableCollection<SkinItem>();
+        foreach (var name in BuiltInSkinService.Names)
         {
-            new SkinItem { Name = "默认 Steve", Path = "", IsBuiltIn = true },
-            new SkinItem { Name = "默认 Alex", Path = "__alex__", IsBuiltIn = true },
-        };
+            builtIn.Add(new SkinItem
+            {
+                Name = BuiltInSkinService.DisplayName(name),
+                Path = BuiltInSkinService.ToPath(name),
+                IsBuiltIn = true
+            });
+        }
 
         var imported = new List<SkinItem>();
 
@@ -85,18 +81,18 @@ public partial class SkinManagerDialog : Window
 
         EmptyHint.IsVisible = imported.Count == 0;
 
-        // 标注当前使用的皮肤
         var currentPath = EffectiveAccount.LocalSkinPath ?? "";
         string statusText;
         if (string.IsNullOrEmpty(currentPath))
-            statusText = "当前使用：默认 Steve";
+            statusText = "当前使用：史蒂夫 Steve";
         else if (currentPath == "__alex__")
-            statusText = "当前使用：默认 Alex";
+            statusText = "当前使用：艾利克斯 Alex";
+        else if (BuiltInSkinService.TryGetName(currentPath, out var builtinName))
+            statusText = $"当前使用：{BuiltInSkinService.DisplayName(builtinName)}";
         else
             statusText = $"当前使用：{Path.GetFileNameWithoutExtension(currentPath)}";
         StatusLabel.Text = statusText;
 
-        // 异步加载预览
         foreach (var item in builtIn) _ = LoadPreviewAsync(item);
         foreach (var item in imported) _ = LoadPreviewAsync(item);
     }
@@ -105,34 +101,27 @@ public partial class SkinManagerDialog : Window
     {
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("NodePulse/1.0");
+            byte[]? bytes = null;
 
             if (item.IsBuiltIn)
             {
-                var name = item.Path == "__alex__" ? "MHF_Alex" : "MHF_Steve";
-                var url = $"https://mc-heads.net/avatar/{name}/128";
-                var bytes = await http.GetByteArrayAsync(url);
-                if (bytes.Length > 100)
-                {
-                    using var ms = new MemoryStream(bytes);
-                    item.Preview = new Bitmap(ms);
-                }
-                return;
+                var name = BuiltInSkinService.TryGetName(item.Path, out var n) ? n : "Steve";
+                bytes = BuiltInSkinService.ReadBytes(name);
+            }
+            else if (File.Exists(item.Path))
+            {
+                bytes = await File.ReadAllBytesAsync(item.Path);
             }
 
-            if (File.Exists(item.Path))
-            {
-                var bytes = await File.ReadAllBytesAsync(item.Path);
-                var bmp = CropHeadFromSkin(bytes);
-                if (bmp != null)
-                    item.Preview = bmp;
-            }
+            if (bytes == null || bytes.Length < 100) return;
+
+            var bmp = CropHeadFromSkin(bytes);
+            if (bmp != null)
+                item.Preview = bmp;
         }
         catch { }
     }
 
-    /// <summary>从 64×64 皮肤纹理裁出头像（8,8,8,8）</summary>
     private static Bitmap? CropHeadFromSkin(byte[] skinBytes)
     {
         try

@@ -19,18 +19,19 @@ $commonArgs = @(
     "-p:PublishSingleFile=true",
     "-p:IncludeNativeLibrariesForSelfExtract=true",
     "-p:EnableCompressionInSingleFile=true",
+    "-p:IncludeAllContentForSelfExtract=true",
     "-p:DebugType=None",
     "-p:DebugSymbols=false"
 )
 
 # 平台列表
 $platforms = @(
-    @{RID="win-x64";    Out="NodePulse-v1.0.0-win-x64.exe"},
-    @{RID="win-arm64";  Out="NodePulse-v1.0.0-win-arm64.exe"},
-    @{RID="linux-x64";  Out="NodePulse-v1.0.0-linux-x64"},
-    @{RID="linux-arm64";Out="NodePulse-v1.0.0-linux-arm64"},
-    @{RID="osx-x64";    Out="NodePulse-v1.0.0-macos-x64"},
-    @{RID="osx-arm64";  Out="NodePulse-v1.0.0-macos-arm64"}
+    @{RID="win-x64";    Out="NodePulse-v1.0.4-win-x64.exe"},
+    @{RID="win-arm64";  Out="NodePulse-v1.0.4-win-arm64.exe"},
+    @{RID="linux-x64";  Out="NodePulse-v1.0.4-linux-x64"},
+    @{RID="linux-arm64";Out="NodePulse-v1.0.4-linux-arm64"},
+    @{RID="osx-x64";    Out="NodePulse-v1.0.4-macos-x64"},
+    @{RID="osx-arm64";  Out="NodePulse-v1.0.4-macos-arm64"}
 )
 
 $total = $platforms.Count

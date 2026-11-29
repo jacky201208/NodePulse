@@ -39,15 +39,9 @@ namespace NodePulse.Models
         [JsonPropertyName("language")]
         public string Language { get; set; } = "zh_CN";
 
-        // ================================================================
-        // ★ 新增字段（实例设置页使用）
-        // ================================================================
-
-        /// <summary>实例隔离：开启后 mods/config/saves 等都走 versions/&lt;name&gt;/</summary>
         [JsonPropertyName("instanceIsolation")]
         public bool InstanceIsolation { get; set; } = true;
 
-        /// <summary>窗口标题模式："global" 跟随全局 / "custom" 自定义 / "default" 使用默认标题</summary>
         [JsonPropertyName("windowTitleMode")]
         public string WindowTitleMode { get; set; } = "global";
 
@@ -57,26 +51,20 @@ namespace NodePulse.Models
         [JsonPropertyName("customInfo")]
         public string CustomInfo { get; set; } = "";
 
-        /// <summary>内存模式："global" 跟随全局 / "auto" 自动配置 / "custom" 自定义</summary>
         [JsonPropertyName("memoryMode")]
         public string MemoryMode { get; set; } = "global";
 
-        /// <summary>服务器验证方式："unrestricted" 无限制 / "online" 仅正版 / "offline" 仅离线</summary>
         [JsonPropertyName("serverValidationMode")]
         public string ServerValidationMode { get; set; } = "unrestricted";
 
-        /// <summary>是否覆盖全局的自动加入服务器</summary>
         [JsonPropertyName("overrideAutoJoinServer")]
         public bool OverrideAutoJoinServer { get; set; } = false;
 
         [JsonPropertyName("autoJoinServerOverride")]
         public string AutoJoinServerOverride { get; set; } = "";
 
-        /// <summary>该实例累计启动次数</summary>
         [JsonPropertyName("launchCount")]
         public int LaunchCount { get; set; } = 0;
-
-        // ================================================================
 
         private static readonly JsonSerializerOptions JsonOpts = new()
         {

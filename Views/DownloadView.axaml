@@ -2,8 +2,16 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:NodePulse.Views"
+             xmlns:controls="clr-namespace:NodePulse.Controls"
              x:Name="DownloadRoot">
     <UserControl.Styles>
+        <Style Selector="Grid.downloadRoot">
+            <Setter Property="Margin" Value="16"/>
+        </Style>
+        <Style Selector="Grid.downloadRoot.fullscreen">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+
         <Style Selector="Button.downloadTab">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
@@ -34,7 +42,6 @@
             <Setter Property="Foreground" Value="White"/>
         </Style>
 
-        <!-- ★ versionCard：变换放在 Button 上，留出上下浮动空间 -->
         <Style Selector="Button.versionCard">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -63,14 +70,21 @@
             <Setter Property="RenderTransform" Value="translateY(0px)"/>
         </Style>
 
-        <!-- 内层 Border：只负责颜色 / 边框 / 阴影 -->
         <Style Selector="Button.versionCard Border.versionCardBorder">
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="RenderTransform" Value="translateX(32px)"/>
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.2"/>
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.2"/>
                     <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.2"/>
+                    <DoubleTransition Property="Opacity"
+                                      Duration="0:0:0.34"
+                                      Easing="CubicEaseOut"/>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="0:0:0.42"
+                                                   Easing="CubicEaseOut"/>
                 </Transitions>
             </Setter>
         </Style>
@@ -82,7 +96,8 @@
     </UserControl.Styles>
 
     <Grid Background="{DynamicResource AppWindowBackgroundBrush}">
-        <Grid Margin="16">
+        <Grid Classes="downloadRoot"
+              Classes.fullscreen="{Binding IsContentFullscreen}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -94,9 +109,12 @@
                     Padding="6"
                     Margin="0 0 0 12"
                     BorderBrush="{DynamicResource BorderPrimaryBrush}"
-                    BorderThickness="1">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Disabled">
+                    BorderThickness="1"
+                    IsVisible="{Binding IsTabBarVisible}">
+                <ScrollViewer x:Name="TabScroll"
+                              HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Disabled"
+                              PointerWheelChanged="OnTabScrollPointerWheel">
                     <ItemsControl ItemsSource="{Binding Tabs}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -121,11 +139,10 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0"
-                          ColumnDefinitions="*,8,120,8,68"
+                          ColumnDefinitions="*,8,132,8,68"
                           Margin="0 0 0 16">
 
                         <TextBox Grid.Column="0"
@@ -165,77 +182,73 @@
                                 VerticalAlignment="Center"/>
                     </Grid>
 
-                    <!-- ★ 给 ScrollViewer 加一点上 padding，让第一张卡 hover 时不会贴边被裁 -->
-                    <ScrollViewer Grid.Row="1"
-                                  VerticalScrollBarVisibility="Auto"
-                                  Padding="0 4 0 0">
-                        <ItemsControl ItemsSource="{Binding VersionList}"
-                                      ClipToBounds="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Classes="versionCard"
-                                            Command="{Binding $parent[UserControl].DataContext.StartConfiguringCommand}"
-                                            CommandParameter="{Binding}">
-                                        <Border Classes="versionCardBorder"
-                                                Background="{DynamicResource SurfaceSecondaryBrush}"
-                                                CornerRadius="10"
-                                                Padding="20 16"
-                                                BorderThickness="1">
-                                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <StackPanel Spacing="6" VerticalAlignment="Center">
-                                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                                        <TextBlock Text="{Binding Id}"
-                                                                   FontSize="17"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                   VerticalAlignment="Center"/>
-                                                        <Border CornerRadius="6"
-                                                                Padding="8 2"
-                                                                VerticalAlignment="Center"
-                                                                Background="{Binding TypeBadgeColor}">
-                                                            <TextBlock Text="{Binding TypeBadgeText}"
-                                                                       FontSize="11"
-                                                                       Foreground="White"/>
-                                                        </Border>
+                    <Panel Grid.Row="1">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      Padding="0 4 0 0">
+                            <ItemsControl x:Name="VersionItems"
+                                          ItemsSource="{Binding VersionList}"
+                                          ClipToBounds="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Classes="versionCard"
+                                                Command="{Binding $parent[UserControl].DataContext.StartConfiguringCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Border Classes="versionCardBorder"
+                                                    Background="{DynamicResource SurfaceSecondaryBrush}"
+                                                    CornerRadius="10"
+                                                    Padding="20 16"
+                                                    BorderThickness="1">
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <Image Source="{Binding TypeIcon}"
+                                                           Width="40" Height="40"
+                                                           Stretch="Uniform"
+                                                           Margin="0 0 14 0"
+                                                           VerticalAlignment="Center"/>
+                                                    <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                                            <TextBlock Text="{Binding Id}"
+                                                                       FontSize="17"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                                       VerticalAlignment="Center"/>
+                                                            <Border CornerRadius="6"
+                                                                    Padding="8 2"
+                                                                    VerticalAlignment="Center"
+                                                                    Background="{Binding TypeBadgeColor}">
+                                                                <TextBlock Text="{Binding TypeBadgeText}"
+                                                                           FontSize="11"
+                                                                           Foreground="White"/>
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding DisplayTime}"
+                                                                   FontSize="12"
+                                                                   Foreground="{DynamicResource TextMutedBrush}"/>
                                                     </StackPanel>
-                                                    <TextBlock Text="{Binding DisplayTime}"
-                                                               FontSize="12"
-                                                               Foreground="{DynamicResource TextMutedBrush}"/>
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="2"
-                                                           Text="→"
-                                                           FontSize="20"
-                                                           Foreground="{DynamicResource TextMutedBrush}"
-                                                           VerticalAlignment="Center"
-                                                           HorizontalAlignment="Right"/>
-                                            </Grid>
-                                        </Border>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="&gt;"
+                                                               FontSize="20"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               Margin="0,-3,0,0"
+                                                               VerticalAlignment="Center"
+                                                               HorizontalAlignment="Right"/>
+                                                </Grid>
+                                            </Border>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
 
-                    <Border Grid.Row="2"
-                            Background="{DynamicResource SurfaceSecondaryBrush}"
-                            CornerRadius="8"
-                            Padding="14 10"
-                            Margin="0 12 0 0"
-                            BorderBrush="{DynamicResource BorderSecondaryBrush}"
-                            BorderThickness="1">
-                        <TextBlock Text="{Binding StatusMessage}"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                    </Border>
+                        <controls:DotsLoading IsVisible="{Binding IsBusy}"
+                                             Label="正在加载版本列表..."
+                                             VerticalAlignment="Center"
+                                             HorizontalAlignment="Center"/>
+                    </Panel>
                 </Grid>
 
                 <ContentControl x:Name="TabContentHost"
                                 IsVisible="{Binding !IsInstanceTab}"/>
             </Panel>
         </Grid>
-
-        <Panel IsVisible="{Binding IsConfiguring}">
-            <views:VersionConfigView DataContext="{Binding Config}"/>
-        </Panel>
     </Grid>
 </UserControl>

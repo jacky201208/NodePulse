@@ -9,9 +9,6 @@ using NodePulse.Services;
 
 namespace NodePulse.Models
 {
-    /// <summary>
-    /// 一个已安装的 Minecraft 实例
-    /// </summary>
     public class MinecraftInstance
     {
         public string Name { get; set; } = "";
@@ -19,7 +16,6 @@ namespace NodePulse.Models
         public string Type { get; set; } = "";
         public string MainClass { get; set; } = "";
 
-        /// <summary>该版本 JSON 里声明的"最低 Java 主版本"（静态要求）</summary>
         public int JavaMajor { get; set; } = 8;
 
         public string InheritsFrom { get; set; } = "";
@@ -27,25 +23,44 @@ namespace NodePulse.Models
         public string ReleaseTime { get; set; } = "";
         public long TotalSize { get; set; } = 0;
 
-        // ================================================================
-        // ★ 新增：实际生效的 Java（手动指定 / 自动选择）
-        // ================================================================
-
-        /// <summary>实际生效的 Java 主版本。0 表示还没算出来</summary>
         public int EffectiveJavaMajor { get; set; } = 0;
 
-        /// <summary>实际生效的 Java 可执行文件路径</summary>
         public string EffectiveJavaPath { get; set; } = "";
 
-        /// <summary>是否是用户手动指定（否则是自动选择）</summary>
         public bool JavaIsManual { get; set; } = false;
 
-        /// <summary>用于显示的主版本（优先 Effective，没有就用要求值）</summary>
         public int DisplayJavaMajor =>
             EffectiveJavaMajor > 0 ? EffectiveJavaMajor : JavaMajor;
 
+        public bool JavaMissing =>
+            EffectiveJavaMajor <= 0 || EffectiveJavaMajor < JavaMajor;
+
+        public string JavaText
+        {
+            get
+            {
+                if (JavaMissing)
+                {
+                    return EffectiveJavaMajor <= 0
+                        ? $"缺 Java {JavaMajor}"
+                        : $"Java {EffectiveJavaMajor}≠{JavaMajor}";
+                }
+
+                return JavaIsManual ? $"Java {EffectiveJavaMajor}*" : $"Java {EffectiveJavaMajor}";
+            }
+        }
+
         public string LoaderType { get; set; } = "vanilla";
+        public string McVersion { get; set; } = "";
+        public string LoaderVersion { get; set; } = "";
         public Bitmap? IconBitmap { get; set; }
+
+        public string VersionText =>
+            string.IsNullOrEmpty(McVersion) ? Id : McVersion;
+
+        public const string ImportedMarker = ".nodepulse-imported";
+
+        public bool IsImported { get; set; } = false;
 
         public double BoxSize => 48;
 
@@ -62,15 +77,10 @@ namespace NodePulse.Models
         {
             get
             {
-                int java = DisplayJavaMajor;
-                var javaText = JavaIsManual ? $"Java {java}*" : $"Java {java}";
+                var javaText = JavaText;
                 return $"{Name,-24}  [{Type,-8}]  {javaText,-10}  {FormatSize(TotalSize)}";
             }
         }
-
-        // ================================================================
-        // 日志（写到 bin/Debug/net8.0/instance-scan.log）
-        // ================================================================
 
         private static string GetLogPath()
             => Path.Combine(AppContext.BaseDirectory, "instance-scan.log");
@@ -86,13 +96,8 @@ namespace NodePulse.Models
             Debug.WriteLine($"[Instance] {msg}");
         }
 
-        // ================================================================
-        // 扫描
-        // ================================================================
-
         public static List<MinecraftInstance> ScanAll()
         {
-            // 每次扫描清空日志
             try { File.WriteAllText(GetLogPath(), ""); } catch { }
 
             var result = new List<MinecraftInstance>();
@@ -107,7 +112,6 @@ namespace NodePulse.Models
                 return result;
             }
 
-            // ★ 提前扫一遍所有 Java（走缓存，快）
             List<JavaInfo> allJava;
             try
             {
@@ -126,7 +130,6 @@ namespace NodePulse.Models
                 if (string.IsNullOrEmpty(name)) continue;
                 if (name.StartsWith(".")) continue;
 
-                // 找 JSON：优先标准位置，否则目录里最大的 .json
                 string? jsonPath = null;
 
                 var standardJson = Path.Combine(dir, name + ".json");
@@ -173,22 +176,35 @@ namespace NodePulse.Models
                         continue;
                     }
 
+                    var inheritsFrom = GetString(root, "inheritsFrom") ?? "";
+
+                    var loaderInfo = JavaRequirementHelper.ResolveLoaderInfo(
+                        name,
+                        inheritsFrom,
+                        CollectLibraryNames(root),
+                        GetString(root, "mainClass") ?? "",
+                        GetString(root, "minecraftArguments") ?? "");
+
                     var inst = new MinecraftInstance
                     {
                         Name = name,
                         Id = GetString(root, "id") ?? name,
                         Type = GetString(root, "type") ?? "release",
                         MainClass = GetString(root, "mainClass") ?? "",
-                        JavaMajor = GetJavaMajor(root),
-                        InheritsFrom = GetString(root, "inheritsFrom") ?? "",
+                        JavaMajor = ResolveJavaMajor(root, name, inheritsFrom, versionsDir),
+                        InheritsFrom = inheritsFrom,
                         AssetsIndex = GetString(root, "assets") ?? "",
                         ReleaseTime = GetString(root, "releaseTime") ?? "",
-                        TotalSize = GetDirectorySize(dir)
+                        TotalSize = GetDirectorySize(dir),
+                        IsImported = File.Exists(Path.Combine(dir, ImportedMarker)),
+                        McVersion = loaderInfo.mcVersion,
+                        LoaderVersion = loaderInfo.loaderVersion
                     };
 
-                    inst.LoaderType = DetectLoaderType(inst);
+                    inst.LoaderType = string.IsNullOrEmpty(loaderInfo.loaderType)
+                        ? DetectLoaderType(inst)
+                        : loaderInfo.loaderType;
 
-                    // ★ 计算实际生效的 Java
                     ComputeEffectiveJava(inst, allJava);
 
                     result.Add(inst);
@@ -207,10 +223,6 @@ namespace NodePulse.Models
             return result;
         }
 
-        // ================================================================
-        // ★ 计算实例实际生效的 Java
-        // ================================================================
-
         private static void ComputeEffectiveJava(
             MinecraftInstance inst, List<JavaInfo> allJava)
         {
@@ -218,15 +230,12 @@ namespace NodePulse.Models
             {
                 var s = InstanceSettings.Load(inst.Name);
 
-                // ---------- 1. 用户手动指定 ----------
                 if (!s.UseAutoJava && !string.IsNullOrEmpty(s.JavaPath))
                 {
-                    // 先在缓存里找
                     var match = allJava.FirstOrDefault(j =>
                         string.Equals(j.JavaPath, s.JavaPath,
                             StringComparison.OrdinalIgnoreCase));
 
-                    // 缓存里没有，但文件还在 → 现场 probe 一次
                     if (match == null && File.Exists(s.JavaPath))
                     {
                         try { match = JavaInfo.Probe(s.JavaPath); } catch { }
@@ -240,12 +249,25 @@ namespace NodePulse.Models
                         return;
                     }
 
-                    // 手动指定的 Java 已经不在磁盘上了 → 回退到自动
                 }
 
-                // ---------- 2. 自动选择 ----------
-                var auto = JavaInfo.PickBest(allJava, inst.JavaMajor);
-                if (auto != null)
+                var versionId = string.IsNullOrEmpty(inst.Id) ? inst.Name : inst.Id;
+                var requirementVersion = string.IsNullOrEmpty(inst.McVersion)
+                    ? versionId
+                    : inst.McVersion;
+
+                var range = JavaRequirementHelper.GetRequirement(
+                    requirementVersion,
+                    inst.LoaderType,
+                    inst.LoaderVersion,
+                    inst.LoaderType == "optifine",
+                    inst.JavaMajor,
+                    inst.ReleaseTime);
+
+                var minJava = range.MinMajor;
+                var maxJava = range.MaxMajor;
+                var auto = JavaInfo.PickBest(allJava, minJava, maxJava);
+                if (auto != null && auto.MajorVersion >= inst.JavaMajor)
                 {
                     inst.EffectiveJavaMajor = auto.MajorVersion;
                     inst.EffectiveJavaPath = auto.JavaPath;
@@ -253,23 +275,18 @@ namespace NodePulse.Models
                 }
                 else
                 {
-                    // 系统一个 Java 都没有 → 显示版本要求值兜底
-                    inst.EffectiveJavaMajor = inst.JavaMajor;
+                    inst.EffectiveJavaMajor = 0;
                     inst.EffectiveJavaPath = "";
                     inst.JavaIsManual = false;
                 }
             }
             catch
             {
-                inst.EffectiveJavaMajor = inst.JavaMajor;
+                inst.EffectiveJavaMajor = 0;
                 inst.EffectiveJavaPath = "";
                 inst.JavaIsManual = false;
             }
         }
-
-        // ================================================================
-        // 图标加载 —— ★ 必须由 UI 线程调用
-        // ================================================================
 
         public void LoadIcon()
         {
@@ -277,12 +294,12 @@ namespace NodePulse.Models
             {
                 var fileName = LoaderType switch
                 {
-                    "fabric" => "fabric.png",
-                    "forge" => "forge.png",
-                    "neoforge" => "neoforge.png",
-                    "quilt" => "quilt.png",
-                    "optifine" => "optifine.png",
-                    _ => "vanilla.png"
+                    "fabric" => "Fabric.png",
+                    "forge" => "Anvil.png",
+                    "neoforge" => "NeoForge.png",
+                    "quilt" => "CommandBlock.png",
+                    "optifine" => "OptiFabric.png",
+                    _ => VanillaIconFile()
                 };
 
                 var bmp = IconLoader.Load(fileName);
@@ -298,9 +315,27 @@ namespace NodePulse.Models
             }
         }
 
-        // ================================================================
-        // 字段安全读取
-        // ================================================================
+        private string VanillaIconFile()
+        {
+            var mcId = InheritsFrom;
+            if (string.IsNullOrWhiteSpace(mcId))
+                mcId = Id;
+            if (string.IsNullOrWhiteSpace(mcId))
+                mcId = Name;
+
+            if (VersionInfo.HasAprilFoolsMarker(mcId) ||
+                VersionInfo.HasAprilFoolsMarker(Name))
+                return "GoldBlock.png";
+
+            if (Type.Equals("old_alpha", StringComparison.OrdinalIgnoreCase) ||
+                Type.Equals("old_beta", StringComparison.OrdinalIgnoreCase))
+                return "CobbleStone.png";
+
+            if (Type.Equals("release", StringComparison.OrdinalIgnoreCase))
+                return "Grass.png";
+
+            return "CommandBlock.png";
+        }
 
         private static string? GetString(JsonObject root, string key)
         {
@@ -331,26 +366,73 @@ namespace NodePulse.Models
                 }
             }
             catch { }
-            return 8;
+            return 0;
         }
 
-        // ================================================================
-        // 加载器识别 —— ★ 简化版，只用字符串判断
-        // ================================================================
+        private static int ResolveJavaMajor(
+            JsonObject root, string name, string inheritsFrom, string versionsDir)
+        {
+            var direct = GetJavaMajor(root);
+            if (direct > 0) return direct;
+
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var parent = inheritsFrom;
+
+            while (!string.IsNullOrEmpty(parent) && visited.Add(parent))
+            {
+                try
+                {
+                    var parentJson = Path.Combine(versionsDir, parent, parent + ".json");
+                    if (!File.Exists(parentJson)) break;
+
+                    var parentRoot = JsonNode.Parse(File.ReadAllText(parentJson))?.AsObject();
+                    if (parentRoot is null) break;
+
+                    var parentJava = GetJavaMajor(parentRoot);
+                    if (parentJava > 0) return parentJava;
+
+                    parent = GetString(parentRoot, "inheritsFrom") ?? "";
+                }
+                catch { break; }
+            }
+
+            var fromName = JavaRequirementHelper.TryGetRequiredJavaFor(name);
+            return fromName > 0 ? fromName : 8;
+        }
+
+        private static List<string> CollectLibraryNames(JsonObject root)
+        {
+            var names = new List<string>();
+
+            try
+            {
+                if (root["libraries"] is not JsonArray libraries) return names;
+
+                foreach (var item in libraries)
+                {
+                    if (item is not JsonObject lib) continue;
+
+                    var libName = GetString(lib, "name");
+                    if (!string.IsNullOrWhiteSpace(libName))
+                        names.Add(libName!);
+                }
+            }
+            catch { }
+
+            return names;
+        }
 
         private static string DetectLoaderType(MinecraftInstance inst)
         {
             var mainClass = inst.MainClass ?? "";
             var combined = $"{inst.Id} {inst.Name} {inst.InheritsFrom}".ToLowerInvariant();
 
-            // 1. 优先按名称判断（最可靠，绝不会抛异常）
             if (combined.Contains("neoforge")) return "neoforge";
             if (combined.Contains("optifine")) return "optifine";
             if (combined.Contains("quilt")) return "quilt";
             if (combined.Contains("fabric")) return "fabric";
             if (combined.Contains("forge")) return "forge";
 
-            // 2. 名称判断不出来，再看 mainClass
             if (mainClass.StartsWith("net.fabricmc", StringComparison.OrdinalIgnoreCase))
                 return "fabric";
             if (mainClass.StartsWith("org.quiltmc", StringComparison.OrdinalIgnoreCase))

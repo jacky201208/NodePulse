@@ -265,7 +265,6 @@ namespace NodePulse.Services
 
         public async Task<MicrosoftLoginResult?> ShowMicrosoftLoginAsync()
         {
-            // 1. 请求设备码
             var (device, codeError) = await MicrosoftAuth.RequestDeviceCodeAsync();
             if (device == null)
             {
@@ -273,7 +272,6 @@ namespace NodePulse.Services
                 return null;
             }
 
-            // 2. 弹授权窗口
             var window = new DeviceCodeDialog(device.VerificationUri, device.UserCode);
             using var cts = new CancellationTokenSource();
             window.Cancelled += () => cts.Cancel();
@@ -281,7 +279,6 @@ namespace NodePulse.Services
             var pollTask = Task.Run(async () =>
                 await MicrosoftAuth.PollAndLoginAsync(device, cts.Token));
 
-            // 轮询结束（成功/失败/取消）时自动关闭授权窗口
             _ = pollTask.ContinueWith(_ =>
             {
                 try { Dispatcher.UIThread.Post(() => window.Close()); }
@@ -413,10 +410,6 @@ namespace NodePulse.Services
 
             return file?.Path.LocalPath;
         }
-
-        // ================================================================
-        // ★ 皮肤管理对话框
-        // ================================================================
 
         public async Task<string?> ShowSkinManagerAsync(Account account)
         {

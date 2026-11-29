@@ -4,9 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace NodePulse.Models
 {
-    // ================================================================
-    // 搜索响应 (BMCLAPI /mc-mods)
-    // ================================================================
 
     public class CfSearchResponse
     {
@@ -53,14 +50,16 @@ namespace NodePulse.Models
         public long GamePopularityRank { get; set; }
     }
 
-    // ================================================================
-    // 模组详情 (BMCLAPI /mc-addon/{addonId})
-    // ================================================================
-
     public class CfModDetailResponse
     {
         [JsonPropertyName("data")]
         public CfModDetail? Data { get; set; }
+    }
+
+    public class CfDescriptionResponse
+    {
+        [JsonPropertyName("data")]
+        public string Data { get; set; } = "";
     }
 
     public class CfModDetail
@@ -105,10 +104,6 @@ namespace NodePulse.Models
         public List<CfAttachment> Screenshots { get; set; } = new();
     }
 
-    // ================================================================
-    // 文件列表 (BMCLAPI /mc-addon/{addonId}/files)
-    // ================================================================
-
     public class CfFilesResponse
     {
         [JsonPropertyName("data")]
@@ -116,6 +111,12 @@ namespace NodePulse.Models
 
         [JsonPropertyName("pagination")]
         public CfPagination? Pagination { get; set; }
+    }
+
+    public class CfFileResponse
+    {
+        [JsonPropertyName("data")]
+        public CfFile? Data { get; set; }
     }
 
     public class CfFile
@@ -144,13 +145,18 @@ namespace NodePulse.Models
         [JsonPropertyName("fileDate")]
         public string FileDate { get; set; } = "";
 
+        [JsonPropertyName("modules")]
+        public List<CfFileModule> Modules { get; set; } = new();
+
         [JsonPropertyName("dependencies")]
         public List<CfDependency> Dependencies { get; set; } = new();
     }
 
-    // ================================================================
-    // 下载链接响应 (BMCLAPI /mc-addon/{addonId}/files/{fileId}/download-url)
-    // ================================================================
+    public class CfFileModule
+    {
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = "";
+    }
 
     public class CfDownloadUrlResponse
     {
@@ -158,19 +164,11 @@ namespace NodePulse.Models
         public string Data { get; set; } = "";
     }
 
-    // ================================================================
-    // 分类列表 (BMCLAPI /categories?gameId=432)
-    // ================================================================
-
     public class CfCategoryListResponse
     {
         [JsonPropertyName("data")]
         public List<CfCategoryClass> Data { get; set; } = new();
     }
-
-    // ================================================================
-    // 通用子模型
-    // ================================================================
 
     public class CfPagination
     {
@@ -280,10 +278,6 @@ namespace NodePulse.Models
         public int Type { get; set; }
     }
 
-    // ================================================================
-    // ★ CF → Modrinth 数据转换辅助方法
-    // ================================================================
-
     public static class CurseForgeConverter
     {
         public static ModrinthSearchHit ToSearchHit(CfSearchHit cf)
@@ -302,7 +296,8 @@ namespace NodePulse.Models
                 Loaders = new(),
                 ProjectType = "mod",
                 LatestVersion = "",
-                IconBitmap = null
+                IconBitmap = null,
+                SourceTag = "CF"
             };
         }
 
@@ -328,12 +323,41 @@ namespace NodePulse.Models
                 IssuesUrl = cf.Links?.IssuesUrl,
                 WikiUrl = cf.Links?.WikiUrl,
                 DiscordUrl = null,
+                IconBitmap = null,
+                SourceName = "CurseForge"
+            };
+        }
+
+        public static ModrinthProject ToProject(ModrinthSearchHit hit)
+        {
+            return new ModrinthProject
+            {
+                Id = hit.ProjectId,
+                Slug = hit.Slug,
+                Title = hit.Title,
+                Description = hit.Description ?? "",
+                Body = hit.Description ?? "",
+                IconUrl = hit.IconUrl,
+                Downloads = hit.Downloads,
+                Followers = hit.Follows,
+                Categories = hit.Categories ?? new(),
+                Loaders = hit.Loaders ?? new(),
+                GameVersions = new(),
+                ProjectType = hit.ProjectType,
+                Published = "",
+                Updated = "",
+                SourceUrl = null,
+                IssuesUrl = null,
+                WikiUrl = null,
+                DiscordUrl = null,
                 IconBitmap = null
             };
         }
 
         public static ModrinthVersion ToVersion(CfFile cf)
         {
+            var (loaders, gameVersions) = SplitLoadersAndGameVersions(cf.GameVersions);
+
             return new ModrinthVersion
             {
                 Id = cf.Id.ToString(),
@@ -341,8 +365,8 @@ namespace NodePulse.Models
                 Name = cf.DisplayName,
                 VersionNumber = cf.DisplayName,
                 VersionType = cf.ReleaseType switch { 1 => "release", 2 => "beta", 3 => "alpha", _ => "release" },
-                GameVersions = cf.GameVersions,
-                Loaders = new(),
+                GameVersions = gameVersions,
+                Loaders = loaders,
                 Downloads = 0,
                 DatePublished = cf.FileDate,
                 Files = new List<ModrinthFile>
@@ -357,6 +381,55 @@ namespace NodePulse.Models
                 },
                 Dependencies = new()
             };
+        }
+
+        // CF 的 gameVersions 数组把加载器、运行环境与真实游戏版本混在一起
+        // （如 ["Client", "Forge", "26.3"]），这里拆开以便按「游戏版本 + 加载器」分组展示
+        private static (List<string> Loaders, List<string> GameVersions)
+            SplitLoadersAndGameVersions(List<string>? raw)
+        {
+            var loaders = new List<string>();
+            var games = new List<string>();
+
+            if (raw == null) return (loaders, games);
+
+            foreach (var item in raw)
+            {
+                if (string.IsNullOrWhiteSpace(item)) continue;
+
+                var key = item.Trim().ToLowerInvariant();
+
+                switch (key)
+                {
+                    case "client":
+                    case "server":
+                        continue;
+
+                    case "forge":
+                    case "fabric":
+                    case "neoforge":
+                    case "quilt":
+                    case "liteloader":
+                    case "rift":
+                    case "iris":
+                    case "optifine":
+                    case "cauldron":
+                    case "bukkit":
+                    case "spigot":
+                    case "paper":
+                    case "purpur":
+                    case "folia":
+                    case "datapack":
+                        if (!loaders.Contains(key, StringComparer.OrdinalIgnoreCase))
+                            loaders.Add(key);
+                        continue;
+                }
+
+                if (!games.Contains(item, StringComparer.OrdinalIgnoreCase))
+                    games.Add(item);
+            }
+
+            return (loaders, games);
         }
     }
 }

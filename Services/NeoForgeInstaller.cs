@@ -27,10 +27,6 @@ namespace NodePulse.Services
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("NodePulse/1.0");
         }
 
-        // ================================================================
-        // URL 构造（1.20.1 用 forge 坐标，其他用 neoforge 坐标）
-        // ================================================================
-
         public static string GetInstallerUrl(string mcVersion, string nfVersion)
         {
             if (mcVersion == "1.20.1")
@@ -92,10 +88,6 @@ namespace NodePulse.Services
             }
             catch { }
         }
-
-        // ================================================================
-        // 下载 installer.jar
-        // ================================================================
 
         public static async Task<string> DownloadInstallerAsync(
             string mcVersion, string nfVersion,
@@ -192,10 +184,6 @@ namespace NodePulse.Services
             await dst.FlushAsync(cts.Token);
         }
 
-        // ================================================================
-        // 主流程：沙箱安装
-        // ================================================================
-
         public static async Task InstallAsync(
             string mcVersion, string nfVersion, string targetName,
             IProgress<DownloadProgress>? progress = null)
@@ -208,7 +196,6 @@ namespace NodePulse.Services
                 throw new Exception(
                     $"目标版本目录已存在且非空：{targetName}\n\n请返回修改游戏名称。");
 
-            // ---------- 1. Java ----------
             progress?.Report(new DownloadProgress
             {
                 Stage = "检查游戏环境",
@@ -228,7 +215,6 @@ namespace NodePulse.Services
                 Done = 2, Total = 100
             });
 
-            // ---------- 2. 下载 installer ----------
             progress?.Report(new DownloadProgress
             {
                 Stage = "下载 NeoForge 安装器",
@@ -245,10 +231,13 @@ namespace NodePulse.Services
                 Done = 20, Total = 100
             });
 
-            // ---------- 3. 创建沙箱 ----------
-            var sandbox = Path.Combine(Path.GetTempPath(),
-                $"nodepulse-neoforge-{Guid.NewGuid():N}");
+            var sandboxRoot = Path.Combine(mcFolder, ".nodepulse", "sandbox");
+            var sandbox = Path.Combine(sandboxRoot, $"neoforge-{Guid.NewGuid():N}");
+            CleanStaleSandboxes(sandboxRoot, sandbox);
             Directory.CreateDirectory(sandbox);
+
+            var vanillaDir = Path.Combine(mcFolder, "versions", mcVersion);
+            var vanillaDirExisted = Directory.Exists(vanillaDir);
 
             try
             {
@@ -265,7 +254,6 @@ namespace NodePulse.Services
                     Directory.CreateDirectory(sandboxLibs);
                 }
 
-                // 3.3 沙箱的 versions/<mcVersion>/ 里放原版 JSON + client.jar
                 var sandboxVanillaDir = Path.Combine(sandbox, "versions", mcVersion);
                 Directory.CreateDirectory(sandboxVanillaDir);
 
@@ -303,10 +291,8 @@ namespace NodePulse.Services
 
                 await DownloadToFileAsync(clientUrl, sandboxClientJar, clientSize, progress);
 
-                // 3.4 预下载 NeoForge 依赖库
                 await PreDownloadNeoForgeLibrariesAsync(installerPath, mcFolder, progress);
 
-                // ---------- 4. 在沙箱里跑 installer ----------
                 progress?.Report(new DownloadProgress
                 {
                     Stage = "安装 NeoForge",
@@ -316,7 +302,6 @@ namespace NodePulse.Services
 
                 await RunInstallerAsync(installerPath, sandbox, java.JavaPath, progress);
 
-                // ---------- 5. 找到 installer 生成的版本目录 ----------
                 var sandboxVersionsDir = Path.Combine(sandbox, "versions");
                 var nfDirName = Directory.GetDirectories(sandboxVersionsDir)
                     .Select(Path.GetFileName)
@@ -345,34 +330,13 @@ namespace NodePulse.Services
                     Done = 85, Total = 100
                 });
 
-                // ---------- 6. 搬运 ----------
                 Directory.CreateDirectory(targetDir);
 
-                var sandboxJson = Path.Combine(sandboxForgeDir, nfDirName + ".json");
                 var targetJson = Path.Combine(targetDir, targetName + ".json");
-                if (File.Exists(sandboxJson))
-                    File.Copy(sandboxJson, targetJson, overwrite: true);
-
-                var sandboxJar = Path.Combine(sandboxForgeDir, nfDirName + ".jar");
                 var targetJar = Path.Combine(targetDir, targetName + ".jar");
-                if (File.Exists(sandboxJar))
-                    File.Copy(sandboxJar, targetJar, overwrite: true);
 
-                foreach (var file in Directory.GetFiles(sandboxForgeDir))
-                {
-                    var fileName = Path.GetFileName(file);
-                    if (fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (fileName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)) continue;
-                    try { File.Copy(file, Path.Combine(targetDir, fileName), overwrite: true); } catch { }
-                }
+                MoveSandboxVersionDir(sandboxForgeDir, targetDir, nfDirName, targetName);
 
-                foreach (var dir in Directory.GetDirectories(sandboxForgeDir))
-                {
-                    var dest = Path.Combine(targetDir, Path.GetFileName(dir));
-                    CopyDirectoryRecursive(dir, dest);
-                }
-
-                // ---------- 7. 合并原版 JSON ----------
                 progress?.Report(new DownloadProgress
                 {
                     Stage = "配置 NeoForge 实例",
@@ -388,7 +352,6 @@ namespace NodePulse.Services
                     try { File.Copy(sandboxClientJar, targetJar); } catch { }
                 }
 
-                // ---------- 8. 校验补全 ----------
                 progress?.Report(new DownloadProgress
                 {
                     Stage = "校验游戏文件",
@@ -416,12 +379,122 @@ namespace NodePulse.Services
             finally
             {
                 CleanupSandbox(sandbox);
+                RemoveTransientVanillaDir(
+                    mcFolder, mcVersion, vanillaDirExisted, targetDir, targetName);
             }
         }
 
-        // ================================================================
-        // 沙箱辅助
-        // ================================================================
+        private static void MoveSandboxVersionDir(
+            string sandboxForgeDir, string targetDir,
+            string sourceName, string targetName)
+        {
+            try
+            {
+                if (Directory.Exists(targetDir))
+                    Directory.Delete(targetDir, recursive: true);
+            }
+            catch { }
+
+            bool moved = false;
+            try
+            {
+                Directory.Move(sandboxForgeDir, targetDir);
+                moved = true;
+            }
+            catch { }
+
+            if (!moved)
+            {
+                CopyDirectoryRecursive(sandboxForgeDir, targetDir);
+                try { Directory.Delete(sandboxForgeDir, recursive: true); } catch { }
+            }
+
+            if (string.Equals(sourceName, targetName, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            try
+            {
+                var srcJson = Path.Combine(targetDir, sourceName + ".json");
+                if (File.Exists(srcJson))
+                    File.Move(srcJson, Path.Combine(targetDir, targetName + ".json"), overwrite: true);
+            }
+            catch { }
+
+            try
+            {
+                var srcJar = Path.Combine(targetDir, sourceName + ".jar");
+                if (File.Exists(srcJar))
+                    File.Move(srcJar, Path.Combine(targetDir, targetName + ".jar"), overwrite: true);
+            }
+            catch { }
+        }
+
+        private static void RemoveTransientVanillaDir(
+            string mcFolder, string mcVersion, bool existedBefore,
+            string targetDir, string targetName)
+        {
+            if (existedBefore) return;
+
+            var vanillaDir = Path.Combine(mcFolder, "versions", mcVersion);
+            if (!Directory.Exists(vanillaDir)) return;
+
+            try
+            {
+                var targetJar = Path.Combine(targetDir, targetName + ".jar");
+                var vanillaJar = Path.Combine(vanillaDir, mcVersion + ".jar");
+
+                if (File.Exists(vanillaJar) &&
+                    (!File.Exists(targetJar) ||
+                     new FileInfo(targetJar).Length < new FileInfo(vanillaJar).Length))
+                {
+                    Directory.CreateDirectory(targetDir);
+                    File.Copy(vanillaJar, targetJar, overwrite: true);
+                }
+
+                bool onlyVanillaFiles =
+                    Directory.GetDirectories(vanillaDir).Length == 0 &&
+                    Directory.GetFiles(vanillaDir).All(f =>
+                    {
+                        var n = Path.GetFileName(f);
+                        return n.Equals(mcVersion + ".json", StringComparison.OrdinalIgnoreCase)
+                            || n.Equals(mcVersion + ".jar", StringComparison.OrdinalIgnoreCase)
+                            || n.Equals("vanilla-client.jar", StringComparison.OrdinalIgnoreCase);
+                    });
+
+                if (onlyVanillaFiles)
+                    Directory.Delete(vanillaDir, recursive: true);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[NeoForgeInstaller] 清理临时原版目录失败：{ex.Message}");
+            }
+        }
+
+        private static void CleanStaleSandboxes(string sandboxRoot, string currentSandbox)
+        {
+            try
+            {
+                if (!Directory.Exists(sandboxRoot)) return;
+
+                foreach (var dir in Directory.GetDirectories(sandboxRoot))
+                {
+                    if (string.Equals(dir, currentSandbox, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    var libs = Path.Combine(dir, "libraries");
+                    try
+                    {
+                        if (Directory.Exists(libs) &&
+                            (File.GetAttributes(libs) & FileAttributes.ReparsePoint) != 0)
+                            Directory.Delete(libs, recursive: false);
+                    }
+                    catch { }
+
+                    try { Directory.Delete(dir, recursive: true); } catch { }
+                }
+            }
+            catch { }
+        }
 
         private static void CreateJunctionOrSymlink(string linkPath, string targetPath)
         {
@@ -577,10 +650,6 @@ namespace NodePulse.Services
             throw new Exception($"下载原版客户端失败：{lastEx?.Message}");
         }
 
-        // ================================================================
-        // 合并原版 JSON
-        // ================================================================
-
         private static void MergeVanillaIntoLoaderJson(
             string targetDir, string targetName, string vanillaJsonPath)
         {
@@ -692,10 +761,6 @@ namespace NodePulse.Services
                 ? $"{parts[0]}:{parts[1]}"
                 : $"{parts[0]}:{parts[1]}:{classifier}";
         }
-
-        // ================================================================
-        // 预下载 NeoForge 依赖库
-        // ================================================================
 
         private static async Task PreDownloadNeoForgeLibrariesAsync(
             string installerJarPath, string mcFolder,
@@ -928,10 +993,6 @@ namespace NodePulse.Services
             }
             catch { return ("", ""); }
         }
-
-        // ================================================================
-        // 执行 installer
-        // ================================================================
 
         public static async Task<string> RunInstallerAsync(
             string installerJarPath, string mcFolder, string javaPath,

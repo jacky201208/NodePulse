@@ -7,23 +7,14 @@ namespace NodePulse.Views;
 
 public partial class AboutView : UserControl
 {
-    // ================================================================
-    // ★ 配置 4 个链接 / QQ 群号
-    // ================================================================
 
-    /// <summary>使用帮助手册（官网帮助页）</summary>
     private const string HelpUrl = "https://www.mcnodepulse.dpdns.org/help.html";
 
-    /// <summary>爱发电赞助地址</summary>
     private const string SponsorUrl = "https://afdian.com/a/Jacky2012";
 
-    /// <summary>GitHub 开源仓库地址</summary>
     private const string GithubUrl = "https://github.com/jacky201208/NodePulse";
 
-    /// <summary>QQ 交流群邀请链接</summary>
     private const string QQGroupUrl = "https://qm.qq.com/q/CGpWgHmSTm";
-
-    // ================================================================
 
     public AboutView()
     {

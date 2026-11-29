@@ -10,18 +10,14 @@ namespace NodePulse.Services
         public static bool IsLinux => RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
         public static bool IsMacOs => RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
 
-        /// <summary>Java 可执行文件名：Windows 用 javaw（无控制台），其他用 java</summary>
         public static string GetJavaExecutableName()
             => IsWindows ? "javaw.exe" : "java";
 
-        /// <summary>ClassPath 分隔符：Windows 用 ; 其他用 :</summary>
         public static string ClassPathSeparator => IsWindows ? ";" : ":";
 
-        /// <summary>版本 JSON 的 rules[].os.name 值</summary>
         public static string RulesOsName
             => IsWindows ? "windows" : IsLinux ? "linux" : "osx";
 
-        /// <summary>版本 JSON 的 rules[].os.arch 值</summary>
         public static string RulesOsArch
         {
             get
@@ -38,7 +34,6 @@ namespace NodePulse.Services
             }
         }
 
-        /// <summary>Mojang Java 运行时清单里的平台键</summary>
         public static string JavaRuntimePlatformKey
         {
             get
@@ -64,7 +59,6 @@ namespace NodePulse.Services
                         _ => "linux"
                     };
                 }
-                // macOS
                 return arch switch
                 {
                     Architecture.Arm64 => "mac-os-arm64",
@@ -73,10 +67,8 @@ namespace NodePulse.Services
             }
         }
 
-        /// <summary>natives 键名（lib.natives 字典里查）</summary>
         public static string NativesKey => RulesOsName;
 
-        /// <summary>新式 natives 分类器前缀</summary>
         public static string NativesClassifierPrefix
         {
             get
@@ -87,7 +79,6 @@ namespace NodePulse.Services
             }
         }
 
-        /// <summary>Natives 库文件后缀</summary>
         public static string GetNativeLibraryExtension()
         {
             if (IsWindows) return ".dll";
@@ -96,7 +87,6 @@ namespace NodePulse.Services
             return string.Empty;
         }
 
-        /// <summary>系统默认 .minecraft 目录</summary>
         public static string GetDefaultMinecraftFolder()
         {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

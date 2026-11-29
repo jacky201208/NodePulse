@@ -36,11 +36,19 @@
 
         <Style Selector="Button.cardBtn Border.cardBorder">
             <Setter Property="BorderBrush" Value="{DynamicResource BorderPrimaryBrush}"/>
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="RenderTransform" Value="translateX(32px)"/>
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.2"/>
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.2"/>
                     <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.2"/>
+                    <DoubleTransition Property="Opacity"
+                                      Duration="0:0:0.34"
+                                      Easing="CubicEaseOut"/>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="0:0:0.42"
+                                                   Easing="CubicEaseOut"/>
                 </Transitions>
             </Setter>
         </Style>
@@ -65,6 +73,24 @@
             <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
         </Style>
 
+        <Style Selector="Button.versionInstallBtn">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Background" Value="{StaticResource BtnGradientBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.versionInstallBtn:pointerover">
+            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.versionInstallBtn:pressed">
+            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+        </Style>
+
         <Style Selector="Button.searchBtn">
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -83,36 +109,22 @@
             <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
         </Style>
 
-        <Style Selector="Button.versionInstallBtn">
+        <Style Selector="Button.translateBtn">
             <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="FontSize" Value="13"/>
-        </Style>
-        <Style Selector="Button.versionInstallBtn:pointerover">
-            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
-        </Style>
-
-        <Style Selector="Button.backBtn">
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="Padding" Value="14 0"/>
-            <Setter Property="Background" Value="{StaticResource BtnGradientBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSecondaryBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style Selector="Button.backBtn:pointerover">
-            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
-        </Style>
-        <Style Selector="Button.backBtn TextBlock">
-            <Setter Property="Foreground" Value="White"/>
+        <Style Selector="Button.translateBtn:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
 
-        <!-- ★ 分页按钮 -->
         <Style Selector="Button.pageBtn">
             <Setter Property="Height" Value="38"/>
             <Setter Property="MinWidth" Value="100"/>
@@ -150,11 +162,112 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="BoxShadow" Value="0 4 12 0 #30000000"/>
         </Style>
+        <Style Selector="Button.pillBtn">
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderPrimaryBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="14 0"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Margin" Value="0 0 8 8"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.18"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.pillBtn:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        </Style>
+        <Style Selector="Button.pillBtn:pressed">
+            <Setter Property="Background" Value="{DynamicResource SurfacePressedBrush}"/>
+        </Style>
+
+        <Style Selector="Button.instanceTargetBtn">
+            <Setter Property="Background" Value="{DynamicResource SurfaceSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSecondaryBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12 0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.18"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.instanceTargetBtn:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+        </Style>
+        <Style Selector="Button.instanceTargetBtn:pressed">
+            <Setter Property="Background" Value="{DynamicResource SurfacePressedBrush}"/>
+        </Style>
+
+        <Style Selector="Border.pickerCard">
+            <Setter Property="Background" Value="{DynamicResource SurfacePrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderPrimaryBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="16 14"/>
+            <Setter Property="Margin" Value="0 0 0 10"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+            <Setter Property="RenderTransform" Value="translateY(0px)"/>
+        </Style>
+        <Style Selector="Border.pickerCard:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="RenderTransform" Value="translateY(-2px)"/>
+        </Style>
+
+        <Style Selector="Button.pickerSelectBtn">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="20 0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#4A90E2" Offset="0"/>
+                    <GradientStop Color="#22D3EE" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.pickerSelectBtn:pointerover">
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#5AA0F2" Offset="0"/>
+                    <GradientStop Color="#3EE4FF" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
     </UserControl.Styles>
 
     <Grid>
         <Grid IsVisible="{Binding !IsDetailView}"
-              RowDefinitions="Auto,Auto,Auto,*,Auto">
+              RowDefinitions="Auto,Auto,*">
 
             <Grid Grid.Row="0"
                   ColumnDefinitions="*,10,Auto"
@@ -248,44 +361,13 @@
                 </StackPanel>
             </Grid>
 
-            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0 0 0 10">
-                <TextBlock Grid.Column="0"
-                           Text="{Binding ListTitle}"
-                           FontSize="16"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}"
-                           VerticalAlignment="Center"/>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="保存到" FontSize="12"
-                               Foreground="{DynamicResource TextMutedBrush}"
-                               VerticalAlignment="Center"/>
-                    <ComboBox ItemsSource="{Binding Instances}"
-                              SelectedItem="{Binding SelectedInstance}"
-                              MinWidth="140" Height="30"
-                              Background="{DynamicResource SurfaceSecondaryBrush}"
-                              Foreground="{DynamicResource TextPrimaryBrush}"
-                              BorderBrush="{DynamicResource BorderSecondaryBrush}"
-                              BorderThickness="1"
-                              CornerRadius="8"
-                              FontSize="12"
-                              VerticalContentAlignment="Center">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Name}"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-            </Grid>
-
-            <!-- ★ 结果区 + 加载遮罩 -->
-            <Panel Grid.Row="3">
+            <Panel Grid.Row="2">
                 <ScrollViewer x:Name="ResultScroll"
                               VerticalScrollBarVisibility="Auto"
                               Padding="0 4 0 0">
                     <StackPanel ClipToBounds="False">
-                        <ItemsControl ItemsSource="{Binding SearchResults}"
+                        <ItemsControl x:Name="ResultItems"
+                                      ItemsSource="{Binding SearchResults}"
                                       ClipToBounds="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -297,12 +379,10 @@
                                                 CornerRadius="10"
                                                 Padding="16 14"
                                                 BorderThickness="1">
-                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                                <Border Grid.Column="0"
-                                                        Width="72" Height="72"
-                                                        CornerRadius="14"
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border CornerRadius="8"
                                                         ClipToBounds="True"
-                                                        Background="{DynamicResource SurfaceSecondaryBrush}"
+                                                        Width="72" Height="72"
                                                         Margin="0 0 16 0"
                                                         VerticalAlignment="Center">
                                                     <Image Source="{Binding IconBitmap}"
@@ -314,16 +394,23 @@
                                                             VerticalAlignment="Center"
                                                             Spacing="5">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <TextBlock Text="{Binding Title}"
-                                                                   FontSize="16"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                   VerticalAlignment="Center"/>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding TitleText}"
+                                                                       FontSize="16"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                                       VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding SecondaryTitle}"
+                                                                       FontSize="12"
+                                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                                       VerticalAlignment="Center"
+                                                                       IsVisible="{Binding HasSecondaryTitle}"/>
+                                                        </StackPanel>
                                                         <Border Background="#1BD96A"
                                                         CornerRadius="4"
                                                         Padding="5 1"
                                                         VerticalAlignment="Center"
-                                                        IsVisible="{Binding $parent[UserControl].DataContext.IsModrinth}">
+                                                        IsVisible="{Binding IsFromMR}">
                                                     <TextBlock Text="MR"
                                                                FontSize="10"
                                                                Foreground="White"/>
@@ -332,14 +419,14 @@
                                                         CornerRadius="4"
                                                         Padding="5 1"
                                                         VerticalAlignment="Center"
-                                                        IsVisible="{Binding $parent[UserControl].DataContext.IsCurseForge}">
+                                                        IsVisible="{Binding IsFromCF}">
                                                     <TextBlock Text="CF"
                                                                FontSize="10"
                                                                Foreground="White"/>
                                                 </Border>
                                                     </StackPanel>
 
-                                                    <TextBlock Text="{Binding Description}"
+                                                    <TextBlock Text="{Binding DisplayDescription}"
                                                                FontSize="12"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
                                                                TextTrimming="CharacterEllipsis"
@@ -360,441 +447,517 @@
                                                                    Foreground="{DynamicResource TextMutedBrush}"/>
                                                     </StackPanel>
                                                 </StackPanel>
-
-                                                <Button Grid.Column="3"
-                                                        Classes="installBtn"
-                                                        Content="安装"
-                                                        Command="{Binding $parent[UserControl].DataContext.InstallModCommand}"
-                                                        CommandParameter="{Binding}"
-                                                        Width="72" Height="36"
-                                                        Background="{DynamicResource SurfacePressedBrush}"
-                                                        Foreground="{DynamicResource TextPrimaryBrush}"
-                                                        VerticalAlignment="Center"/>
                                             </Grid>
                                         </Border>
                                     </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+
+                        <!-- 分页栏作为列表最后一张卡片，随列表一起滚动 -->
+                        <Border Background="{DynamicResource SurfacePrimaryBrush}"
+                                CornerRadius="10"
+                                Padding="14 12"
+                                Margin="0 2 0 12"
+                                BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                                BorderThickness="1">
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,*">
+                                <Button Grid.Column="1"
+                                        Classes="pageBtn"
+                                        Content="← 上一页"
+                                        Command="{Binding PrevPageCommand}"
+                                        IsEnabled="{Binding CanGoPrev}"/>
+
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding PageInfoText}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           HorizontalAlignment="Center"
+                                           Margin="18 0"
+                                           MinWidth="180"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                                <Button Grid.Column="3"
+                                        Classes="pageBtn"
+                                        Content="下一页 →"
+                                        Command="{Binding NextPageCommand}"
+                                        IsEnabled="{Binding CanGoNext}"/>
+
+                                <TextBlock Grid.Column="4"
+                                           Text="{Binding StatusMessage}"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           Margin="18 0 0 0"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- 加载遮罩 -->
                 <Border IsVisible="{Binding IsPageLoading}"
                         Background="{DynamicResource SurfacePrimaryBrush}"
                         Opacity="0.85"
                         CornerRadius="10">
-                    <StackPanel VerticalAlignment="Center"
-                                HorizontalAlignment="Center"
-                                Spacing="14">
-                        <ProgressBar IsIndeterminate="True"
-                                     Width="160" Height="4"
-                                     Background="{DynamicResource SurfaceSecondaryBrush}"
-                                     Foreground="{DynamicResource AccentBrush}"/>
-                        <TextBlock Text="正在加载..."
-                                   FontSize="13"
-                                   HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                    </StackPanel>
+                    <controls:DotsLoading Label="正在加载..." VerticalAlignment="Center" HorizontalAlignment="Center"/>
                 </Border>
             </Panel>
-
-            <!-- ★ 分页栏 -->
-            <Border Grid.Row="4"
-                    Background="{DynamicResource SurfacePrimaryBrush}"
-                    CornerRadius="10"
-                    Padding="14 10"
-                    Margin="0 12 0 0"
-                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
-                    BorderThickness="1">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,*">
-                    <Button Grid.Column="1"
-                            Classes="pageBtn"
-                            Content="← 上一页"
-                            Command="{Binding PrevPageCommand}"
-                            IsEnabled="{Binding CanGoPrev}"/>
-
-                    <TextBlock Grid.Column="2"
-                               Text="{Binding PageInfoText}"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center"
-                               Margin="18 0"
-                               MinWidth="180"
-                               Foreground="{DynamicResource TextSecondaryBrush}"/>
-
-                    <Button Grid.Column="3"
-                            Classes="pageBtn"
-                            Content="下一页 →"
-                            Command="{Binding NextPageCommand}"
-                            IsEnabled="{Binding CanGoNext}"/>
-
-                    <TextBlock Grid.Column="4"
-                               Text="{Binding StatusMessage}"
-                               FontSize="12"
-                               VerticalAlignment="Center"
-                               Margin="18 0 0 0"
-                               Foreground="{DynamicResource TextMutedBrush}"/>
-                </Grid>
-            </Border>
         </Grid>
 
-        <!-- 详情视图（不变） -->
-        <Grid IsVisible="{Binding IsDetailView}"
-              RowDefinitions="Auto,*">
+        <Grid x:Name="DetailHost"
+              IsVisible="{Binding IsDetailView}"
+              RowDefinitions="Auto,Auto,*">
+            <Grid.Transitions>
+                <Transitions>
+                    <DoubleTransition Property="Opacity"
+                                      Duration="0:0:0.28"
+                                      Easing="CubicEaseOut"/>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="0:0:0.38"
+                                                   Easing="CubicEaseOut"/>
+                </Transitions>
+            </Grid.Transitions>
 
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0 0 0 12">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="20 16 20 12">
                 <Button Grid.Column="0"
-                        Classes="backBtn"
-                        Command="{Binding CloseDetailCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6"
-                                VerticalAlignment="Center">
-                        <Border Width="16" Height="16"
-                                Background="White"
-                                VerticalAlignment="Center">
-                            <Border.OpacityMask>
-                                <ImageBrush Source="avares://NodePulse/Assets/Icons/back.png"
-                                            Stretch="Uniform"/>
-                            </Border.OpacityMask>
-                        </Border>
-                        <TextBlock Text="返回" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
+                        Classes="backIconBtn"
+                        Command="{Binding CloseDetailCommand}"
+                        VerticalAlignment="Center"/>
 
-                <TextBlock Grid.Column="1"
-                           Text="{Binding CurrentProject.Title, FallbackValue='加载中...'}"
-                           FontSize="18"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}"
-                           VerticalAlignment="Center"
-                           Margin="16 0"/>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                            HorizontalAlignment="Right"
+                            IsVisible="{Binding ShowInstanceTarget}">
                     <TextBlock Text="保存到" FontSize="12"
                                Foreground="{DynamicResource TextMutedBrush}"
                                VerticalAlignment="Center"/>
-                    <ComboBox ItemsSource="{Binding Instances}"
-                              SelectedItem="{Binding SelectedInstance}"
-                              MinWidth="140" Height="30"
-                              Background="{DynamicResource SurfaceSecondaryBrush}"
-                              Foreground="{DynamicResource TextPrimaryBrush}"
-                              BorderBrush="{DynamicResource BorderSecondaryBrush}"
-                              BorderThickness="1"
-                              CornerRadius="8"
-                              FontSize="12"
-                              VerticalContentAlignment="Center">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Name}"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <Button Classes="instanceTargetBtn"
+                            Command="{Binding OpenInstancePickerCommand}"
+                            MinWidth="140" Height="30"
+                            ToolTip.Tip="点击选择要安装到的游戏实例">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding SelectedInstanceName}"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <PathIcon Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                      Width="10" Height="10"
+                                      VerticalAlignment="Center"
+                                      Opacity="0.6"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
 
-            <Grid Grid.Row="1" ColumnDefinitions="*,16,1.2*">
-                <Border Grid.Column="0"
-                        Background="{DynamicResource SurfacePrimaryBrush}"
-                        CornerRadius="10"
-                        Padding="20"
-                        BorderBrush="{DynamicResource BorderPrimaryBrush}"
-                        BorderThickness="1">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel Spacing="16">
-                            <StackPanel Orientation="Horizontal" Spacing="16">
-                                <Border Width="96" Height="96"
-                                        CornerRadius="18"
-                                        ClipToBounds="True"
-                                        Background="{DynamicResource SurfaceSecondaryBrush}">
-                                    <Image Source="{Binding CurrentProject.IconBitmap}"
-                                           Width="96" Height="96"
-                                           Stretch="UniformToFill"/>
-                                </Border>
+            <Border Grid.Row="1"
+                    Background="{DynamicResource SurfacePrimaryBrush}"
+                    CornerRadius="10"
+                    Padding="18"
+                    Margin="20 0 20 14"
+                    BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                    BorderThickness="1">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Grid.Column="0"
+                                CornerRadius="10"
+                                ClipToBounds="True"
+                                Width="72" Height="72"
+                                Margin="0 0 16 0"
+                                VerticalAlignment="Top">
+                            <Image Source="{Binding CurrentProject.IconBitmap}"
+                                   Width="72" Height="72"
+                                   Stretch="UniformToFill"/>
+                        </Border>
 
-                                <StackPanel VerticalAlignment="Center" Spacing="6">
-                                    <TextBlock Text="{Binding CurrentProject.Title}"
-                                               FontSize="20"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="14">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <controls:EmojiIcon IconSource="avares://NodePulse/Assets/Icons/Emoji/arrow-down.png"
-                                                                IconSize="12"
-                                                                VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding CurrentProject.DownloadsText}"
-                                                       FontSize="12"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource TextMutedBrush}"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <controls:EmojiIcon IconSource="avares://NodePulse/Assets/Icons/Emoji/heart.png"
-                                                                IconSize="12"
-                                                                VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding CurrentProject.FollowersText}"
-                                                       FontSize="12"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource TextMutedBrush}"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <TextBlock Text="{Binding CurrentProject.Description}"
-                                       FontSize="13"
-                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                       TextWrapping="Wrap"/>
-
-                            <ItemsControl ItemsSource="{Binding CurrentProject.Categories}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Background="{DynamicResource SurfaceSecondaryBrush}"
-                                                CornerRadius="6"
-                                                Padding="10 4"
-                                                Margin="0 0 6 6">
-                                            <TextBlock Text="{Binding}"
-                                                       FontSize="11"
-                                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-
-                            <Border Height="1"
-                                    Background="{DynamicResource BorderPrimaryBrush}"
-                                    Margin="0 4"/>
-
-                            <TextBlock Text="项目介绍"
-                                       FontSize="14"
+                        <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CurrentProject.TitleText, FallbackValue='加载中...'}"
+                                       FontSize="17"
                                        FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            <TextBlock Text="{Binding CurrentProject.BodyPlainText}"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       LineHeight="18"/>
+
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border Grid.Column="0"
+                                        Background="{DynamicResource SurfaceSecondaryBrush}"
+                                        CornerRadius="4"
+                                        Padding="7 2"
+                                        Margin="0 0 8 0"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{Binding CurrentProject.HasPrimaryCategory}">
+                                    <TextBlock Text="{Binding CurrentProject.PrimaryCategoryText}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </Border>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding CurrentProject.DisplayDescription}"
+                                           FontSize="12"
+                                           MaxLines="1"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding CurrentProject.LoaderGameText}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding CurrentProject.DownloadsText}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Grid.Column="4"
+                                           Text="{Binding CurrentProject.UpdatedText}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Grid.Column="6"
+                                           Text="{Binding CurrentProject.SourceName}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </Grid>
                         </StackPanel>
-                    </ScrollViewer>
-                </Border>
+                    </Grid>
 
-                <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                    <WrapPanel>
+                        <Button Classes="pillBtn"
+                                Content="{Binding CurrentProject.SourceName}"
+                                Command="{Binding OpenProjectPageCommand}"/>
+                        <Button Classes="pillBtn"
+                                Content="MC 百科"
+                                Command="{Binding OpenWikiPageCommand}"/>
+                        <Button Classes="pillBtn"
+                                Content="复制名称"
+                                Click="OnCopyNameClick"/>
+                        <Button Classes="pillBtn"
+                                Content="复制链接"
+                                Click="OnCopyLinkClick"/>
+                        <Button Classes="pillBtn"
+                                Content="项目介绍"
+                                Command="{Binding OpenDescriptionCommand}"/>
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   FontSize="11"
+                                   VerticalAlignment="Center"
+                                   Margin="6 0 0 8"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Row="2" Margin="20 0 20 20">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="{Binding ReleaseVersions.Count, StringFormat='正式版（{0}）'}"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                   Margin="0 0 0 4"/>
-
-                        <ItemsControl ItemsSource="{Binding ReleaseVersions}">
+                        <ItemsControl ItemsSource="{Binding VersionGroups}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Classes="versionRow"
-                                            Background="{DynamicResource SurfacePrimaryBrush}"
+                                    <Border Background="{DynamicResource SurfacePrimaryBrush}"
                                             CornerRadius="10"
-                                            Padding="16 14"
                                             Margin="0 0 0 10"
                                             BorderBrush="{DynamicResource BorderPrimaryBrush}"
-                                            BorderThickness="1">
-                                        <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto">
-                                            <StackPanel Grid.Row="0" Grid.Column="0"
-                                                        Orientation="Horizontal" Spacing="10">
-                                                <TextBlock Text="{Binding VersionNumber}"
-                                                           FontSize="15"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                                           VerticalAlignment="Center"/>
-                                                <Border CornerRadius="4"
-                                                        Padding="6 2"
-                                                        VerticalAlignment="Center"
-                                                        Background="{Binding VersionTypeColor}">
-                                                    <TextBlock Text="{Binding VersionTypeText}"
-                                                               FontSize="10"
-                                                               Foreground="White"/>
-                                                </Border>
-                                            </StackPanel>
+                                            BorderThickness="1"
+                                            ClipToBounds="True">
+                                        <StackPanel>
+                                            <Button Command="{Binding ToggleCommand}"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Padding="16 12"
+                                                    CornerRadius="10"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    VerticalContentAlignment="Center"
+                                                    Cursor="Hand">
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding Arrow}"
+                                                               FontSize="14"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0 0 8 0"/>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding HeaderText}"
+                                                               FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding ExpandHint}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Button>
 
-                                            <Button Grid.Row="0" Grid.Column="1"
+                                            <ItemsControl ItemsSource="{Binding Versions}"
+                                                          IsVisible="{Binding IsExpanded}"
+                                                          Margin="0 0 0 8">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                    <Border Classes="versionRow"
+                                            Background="{DynamicResource SurfaceSecondaryBrush}"
+                                            CornerRadius="8"
+                                            Padding="16 14"
+                                            Margin="8 0 8 8"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Grid Grid.ColumnSpan="2"
+                                                  RowDefinitions="Auto,Auto,Auto">
+                                                <StackPanel Grid.Row="0"
+                                                            Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock Text="{Binding VersionNumber}"
+                                                               FontSize="15"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               VerticalAlignment="Center"/>
+                                                    <Border CornerRadius="4"
+                                                            Padding="6 2"
+                                                            VerticalAlignment="Center"
+                                                            Background="{Binding VersionTypeColor}">
+                                                        <TextBlock Text="{Binding VersionTypeText}"
+                                                                   FontSize="10"
+                                                                   Foreground="White"/>
+                                                    </Border>
+                                                </StackPanel>
+
+                                                <Grid Grid.Row="1"
+                                                      ColumnDefinitions="Auto,*"
+                                                      Margin="0 10 0 0">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="游戏版本"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               Width="60"/>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding GameVersionsText}"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               TextWrapping="Wrap"/>
+                                                </Grid>
+
+                                                <Grid Grid.Row="2"
+                                                      ColumnDefinitions="Auto,*,Auto"
+                                                      Margin="0 6 0 0">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="加载器"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               Width="60"/>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding LoadersText}"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding PublishedText}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </Grid>
+                                            </Grid>
+
+                                            <Button Grid.Column="1"
                                                     Classes="versionInstallBtn"
                                                     Content="安装"
+                                                    Width="64" Height="30"
+                                                    VerticalAlignment="Top"
+                                                    HorizontalAlignment="Right"
                                                     Command="{Binding $parent[UserControl].DataContext.InstallVersionCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    Width="72" Height="32"
-                                                    Background="{DynamicResource AccentBrush}"
-                                                    Foreground="White"/>
-
-                                            <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                                  ColumnDefinitions="Auto,*"
-                                                  Margin="0 10 0 0">
-                                                <TextBlock Grid.Column="0"
-                                                           Text="游戏版本"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource TextMutedBrush}"
-                                                           Width="60"/>
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding GameVersionsText}"
-                                                           FontSize="12"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                                           TextWrapping="Wrap"/>
-                                            </Grid>
-
-                                            <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
-                                                  ColumnDefinitions="Auto,*,Auto"
-                                                  Margin="0 6 0 0">
-                                                <TextBlock Grid.Column="0"
-                                                           Text="加载器"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource TextMutedBrush}"
-                                                           Width="60"/>
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding LoadersText}"
-                                                           FontSize="12"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                                <TextBlock Grid.Column="2"
-                                                           Text="{Binding PublishedText}"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource TextMutedBrush}"/>
-                                            </Grid>
+                                                    CommandParameter="{Binding}"/>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <Border IsVisible="{Binding HasBetaVersions}"
-                                Background="{DynamicResource SurfacePrimaryBrush}"
-                                CornerRadius="10"
-                                Margin="0 6 0 0"
-                                BorderBrush="{DynamicResource BorderPrimaryBrush}"
-                                BorderThickness="1">
-                            <StackPanel>
-                                <Button Command="{Binding ToggleBetaCommand}"
-                                        Background="Transparent"
-                                        BorderThickness="0"
-                                        Padding="16 12"
-                                        CornerRadius="10"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        VerticalContentAlignment="Center"
-                                        Cursor="Hand">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <TextBlock Grid.Column="0"
-                                                   Text="{Binding BetaHeaderArrow}"
-                                                   FontSize="14"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                   VerticalAlignment="Center"
-                                                   Margin="0 0 8 0"/>
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding BetaHeaderText}"
-                                                   FontSize="14"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                   VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="2"
-                                                   Text="测试版本可能不稳定"
-                                                   FontSize="11"
-                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                   VerticalAlignment="Center"/>
-                                    </Grid>
-                                </Button>
-
-                                <ItemsControl ItemsSource="{Binding BetaVersions}"
-                                              IsVisible="{Binding IsBetaExpanded}"
-                                              Margin="0 0 0 8">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Classes="versionRow"
-                                                    Background="{DynamicResource SurfaceSecondaryBrush}"
-                                                    CornerRadius="8"
-                                                    Padding="16 14"
-                                                    Margin="8 0 8 8"
-                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                    BorderThickness="1">
-                                                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto">
-                                                    <StackPanel Grid.Row="0" Grid.Column="0"
-                                                                Orientation="Horizontal" Spacing="10">
-                                                        <TextBlock Text="{Binding VersionNumber}"
-                                                                   FontSize="15"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                   VerticalAlignment="Center"/>
-                                                        <Border CornerRadius="4"
-                                                                Padding="6 2"
-                                                                VerticalAlignment="Center"
-                                                                Background="{Binding VersionTypeColor}">
-                                                            <TextBlock Text="{Binding VersionTypeText}"
-                                                                       FontSize="10"
-                                                                       Foreground="White"/>
-                                                        </Border>
-                                                    </StackPanel>
-                                                    <Button Grid.Row="0" Grid.Column="1"
-                                                            Classes="installBtn"
-                                                            Content="安装"
-                                                            Command="{Binding $parent[UserControl].DataContext.InstallVersionCommand}"
-                                                            CommandParameter="{Binding}"
-                                                            Width="72" Height="32"
-                                                            Background="{DynamicResource SurfacePressedBrush}"
-                                                            Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                                    <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                                          ColumnDefinitions="Auto,*"
-                                                          Margin="0 10 0 0">
-                                                        <TextBlock Grid.Column="0"
-                                                                   Text="游戏版本"
-                                                                   FontSize="11"
-                                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                                   Width="60"/>
-                                                        <TextBlock Grid.Column="1"
-                                                                   Text="{Binding GameVersionsText}"
-                                                                   FontSize="12"
-                                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                   TextWrapping="Wrap"/>
-                                                    </Grid>
-                                                    <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
-                                                          ColumnDefinitions="Auto,*,Auto"
-                                                          Margin="0 6 0 0">
-                                                        <TextBlock Grid.Column="0"
-                                                                   Text="加载器"
-                                                                   FontSize="11"
-                                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                                   Width="60"/>
-                                                        <TextBlock Grid.Column="1"
-                                                                   Text="{Binding LoadersText}"
-                                                                   FontSize="12"
-                                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                                        <TextBlock Grid.Column="2"
-                                                                   Text="{Binding PublishedText}"
-                                                                   FontSize="11"
-                                                                   Foreground="{DynamicResource TextMutedBrush}"/>
-                                                    </Grid>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
+                                            </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
 
+            <Panel Grid.Row="0" Grid.RowSpan="3"
+                   IsVisible="{Binding IsDescriptionOpen}"
+                   Background="#99000000">
+                <Border Background="{DynamicResource SurfacePrimaryBrush}"
+                        CornerRadius="12"
+                        ClipToBounds="True"
+                        BorderBrush="{DynamicResource BorderPrimaryBrush}"
+                        BorderThickness="1"
+                        Margin="48 36"
+                        MaxWidth="820"
+                        BoxShadow="0 12 32 0 #70000000">
+                    <Grid RowDefinitions="Auto,Auto,*">
+                        <Grid Grid.Row="0"
+                              ColumnDefinitions="Auto,*,Auto"
+                              Margin="22 16 22 12">
+                            <TextBlock Grid.Column="0"
+                                       Text="项目介绍"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <Button Grid.Column="2"
+                                    Classes="pillBtn"
+                                    Content="关闭"
+                                    Margin="0"
+                                    Command="{Binding CloseDescriptionCommand}"/>
+                        </Grid>
+
+                        <Border Grid.Row="1"
+                                Height="1"
+                                Background="{DynamicResource BorderPrimaryBrush}"/>
+
+                        <ScrollViewer Grid.Row="2"
+                                      VerticalScrollBarVisibility="Auto"
+                                      Margin="22 14 22 20">
+                            <TextBlock Text="{Binding CurrentProject.DisplayBodyText}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       LineHeight="19"/>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Panel>
+
+            <Panel Grid.Row="0" Grid.RowSpan="3"
+                   IsVisible="{Binding IsInstancePickerOpen}"
+                   ZIndex="60"
+                   Background="{DynamicResource OverlayBackgroundBrush}"
+                   ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*" Margin="32 24">
+
+                    <Grid Grid.Row="0"
+                          ColumnDefinitions="Auto,*"
+                          Margin="0 0 0 18">
+                        <Button Grid.Column="0"
+                                Classes="backIconBtn"
+                                Command="{Binding CloseInstancePickerCommand}"
+                                VerticalAlignment="Center"/>
+
+                        <StackPanel Grid.Column="1"
+                                    Spacing="4"
+                                    VerticalAlignment="Center"
+                                    Margin="20 0 0 0">
+                            <TextBlock Text="{Binding PickerTitle}"
+                                       FontSize="24"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <TextBlock Text="{Binding PickerSubtitle}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto">
+                        <Panel>
+
+                            <ItemsControl ItemsSource="{Binding InstancePickerItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Classes="pickerCard">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Image Grid.Column="0"
+                                                       Width="48" Height="48"
+                                                       Margin="0 0 14 0"
+                                                       VerticalAlignment="Center"
+                                                       Source="{Binding IconBitmap}"
+                                                       Stretch="UniformToFill"/>
+
+                                                <StackPanel Grid.Column="1"
+                                                            VerticalAlignment="Center"
+                                                            Spacing="4">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="16"
+                                                               FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                    <TextBlock Text="{Binding Subtitle}"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </StackPanel>
+
+                                                <Panel Grid.Column="2"
+                                                       VerticalAlignment="Center"
+                                                       MinWidth="120">
+                                                    <Border IsVisible="{Binding IsCurrent}"
+                                                            Background="#2048D68A"
+                                                            BorderBrush="#48D68A"
+                                                            BorderThickness="1"
+                                                            CornerRadius="10"
+                                                            Padding="14 0"
+                                                            Height="36"
+                                                            HorizontalAlignment="Right">
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    Spacing="6"
+                                                                    HorizontalAlignment="Center"
+                                                                    VerticalAlignment="Center">
+                                                            <PathIcon Data="M9,16.17L4.83,12L3.41,13.41L9,19L21,7L19.59,5.59L9,16.17Z"
+                                                                      Width="14" Height="14"
+                                                                      Foreground="#48D68A"
+                                                                      VerticalAlignment="Center"/>
+                                                            <TextBlock Text="当前使用中"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="#48D68A"
+                                                                       VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <Button IsVisible="{Binding !IsCurrent}"
+                                                            Classes="pickerSelectBtn"
+                                                            HorizontalAlignment="Right"
+                                                            Command="{Binding $parent[UserControl].DataContext.PickInstanceCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <TextBlock Text="选择"
+                                                                   Foreground="White"
+                                                                   VerticalAlignment="Center"/>
+                                                    </Button>
+                                                </Panel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <StackPanel HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Spacing="14"
+                                        Margin="0 60"
+                                        IsVisible="{Binding ShowPickerEmpty}">
+                                <TextBlock Text="{Binding PickerEmptyText}"
+                                           FontSize="14"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+
+                            <StackPanel HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Spacing="14"
+                                        Margin="0 60"
+                                        IsVisible="{Binding IsInstancePickerLoading}">
+                                <ProgressBar IsIndeterminate="True"
+                                             Width="160" Height="4"
+                                             Foreground="{DynamicResource AccentBrush}"
+                                             Background="{DynamicResource SurfaceSecondaryBrush}"/>
+                                <TextBlock Text="正在扫描实例..."
+                                           FontSize="12"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+
+                        </Panel>
+                    </ScrollViewer>
+                </Grid>
+            </Panel>
+
             <Border Grid.Row="1"
+                    Grid.RowSpan="2"
                     Background="#80000000"
                     CornerRadius="10"
                     IsVisible="{Binding IsLoadingDetail}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="16">
-                    <ProgressBar IsIndeterminate="True"
-                                 Width="200" Height="4"
-                                 Background="{DynamicResource SurfaceSecondaryBrush}"
-                                 Foreground="{DynamicResource AccentBrush}"/>
-                    <TextBlock Text="正在加载项目信息..."
-                               FontSize="13"
-                               Foreground="White"
-                               HorizontalAlignment="Center"/>
-                </StackPanel>
+                <controls:DotsLoading Label="正在加载项目信息..."
+                             LabelForeground="White"
+                             VerticalAlignment="Center" HorizontalAlignment="Center"/>
             </Border>
         </Grid>
     </Grid>

@@ -1,10 +1,13 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using NodePulse.Services;
+using NodePulse.Views;
 
 namespace NodePulse;
 
@@ -12,7 +15,6 @@ public class AppBoot : Application
 {
     public override void Initialize()
     {
-        // ★ 加载自定义颜色资源（含 Dark / Light 两套）
         try
         {
             var uri = new Uri("avares://NodePulse/Themes/Styles.axaml");
@@ -25,10 +27,8 @@ public class AppBoot : Application
                 $"[AppBoot] 加载 Themes/Styles.axaml 失败: {ex.Message}");
         }
 
-        // 加载 Fluent 主题（提供原生控件的基础样式）
         Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
 
-        // ★ 全局统一按钮样式（蓝→青渐变，与"启动游戏"按钮一致）
         try
         {
             var gUri = new Uri("avares://NodePulse/Themes/GlobalStyles.axaml");
@@ -41,15 +41,37 @@ public class AppBoot : Application
                 $"[AppBoot] 加载 Themes/GlobalStyles.axaml 失败: {ex.Message}");
         }
 
-        // ★ 应用用户设置的主题
         ThemeManager.LoadFromSettings();
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
+        CurseForgeService.Configure(null);
+        MicrosoftAuth.Configure(null);
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow();
+            try
+            {
+                var splash = new SplashWindow();
+                desktop.MainWindow = splash;
+
+                splash.SplashFinished += () =>
+                {
+                    splash.Hide();
+                    var mainWindow = new MainWindow();
+                    desktop.MainWindow = mainWindow;
+                    mainWindow.Show();
+                    mainWindow.Activate();
+                    splash.Close();
+                };
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[AppBoot] 启动画面加载失败: {ex.Message}");
+                desktop.MainWindow = new MainWindow();
+            }
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -8,10 +8,8 @@ namespace NodePulse.ViewModels
 {
     public partial class MainWindowViewModel : ViewModelBase
     {
-        /// <summary>页面切换请求，由 MainWindow 订阅后执行实际跳转。</summary>
         public event Action<string>? NavigationRequested;
 
-        /// <summary>导航命令。</summary>
         public ICommand GoLaunchPageCommand { get; }
         public ICommand GoDownloadPageCommand { get; }
         public ICommand GoInstancePageCommand { get; }

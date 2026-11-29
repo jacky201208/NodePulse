@@ -2,23 +2,6 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Styles>
-        <Style Selector="Button.backBtn">
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="Padding" Value="12 0"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="Background" Value="{StaticResource BtnGradientBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.backBtn:pointerover">
-            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
-        </Style>
-
         <Style Selector="Button.actionBtn">
             <Setter Property="Height" Value="48"/>
             <Setter Property="CornerRadius" Value="12"/>
@@ -100,23 +83,15 @@
         </Style>
     </UserControl.Styles>
 
+    <Grid Background="{DynamicResource OverlayBackgroundBrush}">
     <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="32 20 32 24">
 
-        <!-- ============ 顶部 ============ -->
         <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="0 0 0 20">
             <Button Grid.Column="0"
-                    Classes="backBtn"
+                    Classes="backIconBtn"
                     Command="{Binding CloseDetailCommand}"
                     VerticalAlignment="Top"
-                    Margin="0 4 0 0">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"
-                              Width="14" Height="14"
-                              Foreground="White"
-                              VerticalAlignment="Center"/>
-                    <TextBlock Text="返回" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
+                    Margin="0 4 0 0"/>
 
             <StackPanel Grid.Column="1"
                         Spacing="4"
@@ -132,7 +107,6 @@
             </StackPanel>
         </Grid>
 
-        <!-- ============ UUID ============ -->
         <StackPanel Grid.Row="1" Spacing="8" Margin="0 0 0 18">
             <TextBlock Text="UUID"
                        FontSize="13"
@@ -161,12 +135,10 @@
             </Grid>
         </StackPanel>
 
-        <!-- ============ 皮肤 / 披风 ============ -->
         <Grid Grid.Row="2"
               ColumnDefinitions="*,16,*"
               Margin="0 0 0 18">
 
-            <!-- 左：皮肤 -->
             <Border Grid.Column="0"
                     Background="{DynamicResource SurfacePrimaryBrush}"
                     BorderBrush="{DynamicResource BorderPrimaryBrush}"
@@ -175,7 +147,6 @@
                     ClipToBounds="True">
                 <Grid RowDefinitions="Auto,*">
 
-                    <!-- ★ 标题栏：StackPanel 承载按钮（隐藏不留空） -->
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="16 12 12 0">
                         <TextBlock Grid.Column="0"
                                    Text="皮肤"
@@ -186,12 +157,12 @@
                         <StackPanel Grid.Column="1"
                                     Orientation="Horizontal"
                                     Spacing="6">
-                            <!-- 导入皮肤（仅离线 / 微软显示） -->
+
                             <Button Classes="miniBtn"
                                     Command="{Binding ImportSkinCommand}"
                                     Content="导入皮肤"
                                     IsVisible="{Binding DetailCanImportSkin}"/>
-                            <!-- 切换皮肤（全部账户显示） -->
+
                             <Button Classes="miniBtn"
                                     Command="{Binding ManageSkinsCommand}"
                                     Content="{Binding DetailManageButtonText}"/>
@@ -252,7 +223,6 @@
                 </Grid>
             </Border>
 
-            <!-- 右：披风 -->
             <Border Grid.Column="2"
                     Background="{DynamicResource SurfacePrimaryBrush}"
                     BorderBrush="{DynamicResource BorderPrimaryBrush}"
@@ -306,7 +276,6 @@
             </Border>
         </Grid>
 
-        <!-- ============ 底部按钮 ============ -->
         <Grid Grid.Row="3" ColumnDefinitions="*,10,*">
             <Panel Grid.Column="0">
                 <Button Classes="actionBtn primary"
@@ -375,5 +344,6 @@
             </Button>
         </Grid>
 
+    </Grid>
     </Grid>
 </UserControl>

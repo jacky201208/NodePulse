@@ -13,19 +13,14 @@ namespace NodePulse.Models
         public string VersionType { get; set; } = "";
         public string VersionName { get; set; } = "";
 
-        /// <summary>本次下载产出的版本目录（取消时用于清理）</summary>
         public string? TargetVersionDir { get; set; }
 
-        /// <summary>加载器图标</summary>
-        [ObservableProperty] private Bitmap? _iconBitmap;
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasIcon))]
+        private Bitmap? _iconBitmap;
 
-        /// <summary>
-        /// ★ 图标大小按 VersionType 缩放（跟实例页一致）：
-        ///   release / snapshot（原版）：36
-        ///   OptiFine / Quilt：44
-        ///   Forge：38
-        ///   其他：40
-        /// </summary>
+        public bool HasIcon => IconBitmap != null;
+
         public double IconSize => VersionType switch
         {
             "OptiFine" => 44,
@@ -42,6 +37,8 @@ namespace NodePulse.Models
 
         [ObservableProperty] private string _stage = "准备中...";
         [ObservableProperty] private double _totalPercent;
+
+        [ObservableProperty] private double _displayPercent;
         [ObservableProperty] private string _currentFile = "";
         [ObservableProperty] private double _filePercent;
 

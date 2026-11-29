@@ -1,8 +1,10 @@
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using NodePulse.Services;
 
 namespace NodePulse.Models
 {
@@ -24,9 +26,78 @@ namespace NodePulse.Models
         public string DisplayText =>
             $"Java {MajorVersion,-2}  ({FullVersion})  -  {JavaPath}";
 
-        // ================================================================
-        // ★ 缓存：存到 .NodePulse/cache/java-list.json
-        // ================================================================
+        [JsonIgnore]
+        public Version? VersionValue
+        {
+            get
+            {
+                var parsed = ParseVersionString(FullVersion);
+                if (parsed != null) return parsed;
+                return MajorVersion > 0 ? new Version(MajorVersion, 0) : null;
+            }
+        }
+
+        public static Version? ParseVersionString(string? fullVersion)
+        {
+            if (string.IsNullOrWhiteSpace(fullVersion)) return null;
+
+            var text = fullVersion.Trim();
+            if (text.StartsWith("1.")) text = text.Substring(2);
+
+            var match = Regex.Match(text, @"^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?");
+            if (!match.Success) return null;
+
+            int Read(int index) =>
+                index < match.Groups.Count && match.Groups[index].Success &&
+                int.TryParse(match.Groups[index].Value, out var value) ? value : 0;
+
+            return new Version(Read(1), Read(2), Read(3), Read(4));
+        }
+
+        private static readonly string[] PreferredFolderFragments =
+        {
+            @"\.minecraft\runtime",
+            @".minecraft/runtime",
+            @"\.hmcl\java",
+            @".hmcl/java",
+            @"atlauncher\runtimes",
+            @"atlauncher/runtimes",
+            @"modrinthapp\meta\java_versions",
+            @"modrinthapp/meta/java_versions",
+            @"prismlauncher\java",
+            @"prismlauncher/java",
+            @"curseforge\minecraft\install\runtime",
+            @"curseforge/minecraft/install/runtime",
+            @".jdks",
+            @".sdkman\candidates\java",
+            @".sdkman/candidates/java",
+            @".ftba\bin\runtime",
+            @".ftba/bin/runtime",
+            @"minecraft launcher\runtime",
+            @"\runtime\",
+            @"/runtime/",
+            @"program files\java",
+            @"program files/eclipse adoptium",
+            @"program files\eclipse adoptium",
+            @"program files\amazon corretto",
+            @"program files\zulu",
+            @"program files\microsoft\jdk",
+        };
+
+        public static bool IsPreferredFolder(string? javaPath)
+        {
+            if (string.IsNullOrWhiteSpace(javaPath)) return false;
+
+            var lower = javaPath.Replace('/', '\\').ToLowerInvariant();
+            foreach (var fragment in PreferredFolderFragments)
+            {
+                var normalized = fragment.Replace('/', '\\');
+                if (lower.Contains(normalized, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
+        }
 
         private static string GetCachePath()
             => Path.Combine(AppContext.BaseDirectory, ".NodePulse", "cache", "java-list.json");
@@ -61,7 +132,6 @@ namespace NodePulse.Models
             catch { }
         }
 
-        /// <summary>清除 Java 缓存（下次进入 Java Tab 会重新扫描）</summary>
         public static void ClearCache()
         {
             try
@@ -72,7 +142,6 @@ namespace NodePulse.Models
             catch { }
         }
 
-        /// <summary>把单个 Java 追加到缓存（导入时用）</summary>
         public static void AppendToCache(JavaInfo info)
         {
             if (info == null) return;
@@ -89,19 +158,13 @@ namespace NodePulse.Models
             catch { }
         }
 
-        // ================================================================
-        // ★ 对外入口：默认走缓存，forceRefresh=true 才重新扫描
-        // ================================================================
-
         public static List<JavaInfo> ScanAll(bool forceRefresh = false)
         {
-            // 1. 非强制 → 尝试读缓存
             if (!forceRefresh)
             {
                 var cached = LoadCache();
                 if (cached != null && cached.Count > 0)
                 {
-                    // 校验缓存里的 java 是否还在磁盘上（用户可能卸载了）
                     var valid = cached
                         .Where(j => !string.IsNullOrEmpty(j.JavaPath)
                                     && File.Exists(j.JavaPath))
@@ -110,23 +173,17 @@ namespace NodePulse.Models
                     if (valid.Count > 0)
                         return valid;
 
-                    // 全部失效 → 继续走扫描
                 }
             }
 
-            // 2. 扫描 + 写缓存
             var result = ScanAllCore();
             SaveCache(result);
             return result;
         }
 
-        // ================================================================
-        // 实际扫描逻辑（原逻辑保持不变）
-        // ================================================================
-
         private static List<JavaInfo> ScanAllCore()
         {
-            var result = new List<JavaInfo>();
+            var candidates = new List<(JavaInfo Info, bool HasReparsePoint, bool IsSpecialPath)>();
 
             var seenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -145,7 +202,9 @@ namespace NodePulse.Models
                     if (!seenDirs.Add(dir)) return;
 
                     var info = Probe(exePath);
-                    if (info is not null) result.Add(info);
+                    if (info is null) return;
+
+                    candidates.Add((info, HasReparsePoint(exePath), IsSpecialPath(dir)));
                 }
                 catch { }
             }
@@ -218,7 +277,6 @@ namespace NodePulse.Models
                 catch { }
             }
 
-            // ============ 1. NodePulse / 官方启动器 runtime ============
             try
             {
                 ScanRuntimeRoot(Path.Combine(
@@ -234,7 +292,6 @@ namespace NodePulse.Models
             }
             catch { }
 
-            // ============ 2. 系统 PATH ============
             try
             {
                 var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
@@ -246,16 +303,18 @@ namespace NodePulse.Models
             }
             catch { }
 
-            // ============ 3. JAVA_HOME ============
             try
             {
                 var jh = Environment.GetEnvironmentVariable("JAVA_HOME");
                 if (!string.IsNullOrEmpty(jh))
                     TryAddDir(Path.Combine(jh, "bin"));
+
+                var jdkHome = Environment.GetEnvironmentVariable("JDK_HOME");
+                if (!string.IsNullOrEmpty(jdkHome))
+                    TryAddDir(Path.Combine(jdkHome, "bin"));
             }
             catch { }
 
-            // ============ 4. 常见安装位置 ============
             var roots = new List<string>();
 
             string userProfile = Environment.GetFolderPath(
@@ -299,8 +358,26 @@ namespace NodePulse.Models
 
                 roots.Add(Path.Combine(userProfile, ".hmcl", "java"));
                 roots.Add(Path.Combine(userProfile, ".bakaXL", "java"));
+                roots.Add(Path.Combine(userProfile, "curseforge", "minecraft", "Install", "runtime"));
                 roots.Add(Path.Combine(appDataDir, ".minecraft", "runtime"));
+                roots.Add(Path.Combine(appDataDir, "ATLauncher", "runtimes", "minecraft"));
+                roots.Add(Path.Combine(appDataDir, "ModrinthApp", "meta", "java_versions"));
+                roots.Add(Path.Combine(appDataDir, "PrismLauncher", "java"));
                 roots.Add(Path.Combine(localAppDir, ".minecraft", "runtime"));
+                roots.Add(Path.Combine(localAppDir, ".ftba", "bin", "runtime"));
+                roots.Add(Path.Combine(localAppDir, "Packages",
+                    "Microsoft.4297127D64EC6_8wekyb3d8bbwe", "LocalCache", "Local", "runtime"));
+                roots.Add(Path.Combine(localAppDir, "Packages",
+                    "Microsoft.4297127D64EC6_8wekyb3d8bbwe", "LocalCache", "Local", "runtime",
+                    "java-runtime-delta"));
+
+                var programFilesX86 = Environment.GetFolderPath(
+                    Environment.SpecialFolder.ProgramFilesX86);
+                var documents = Environment.GetFolderPath(
+                    Environment.SpecialFolder.MyDocuments);
+                roots.Add(Path.Combine(programFilesX86, "Minecraft Launcher", "runtime"));
+                roots.Add(Path.Combine(programFilesX86, "Minecraft", "runtime"));
+                roots.Add(Path.Combine(documents, "Curse", "Minecraft", "Install", "runtime"));
             }
             else if (Services.PlatformHelper.IsLinux)
             {
@@ -334,18 +411,24 @@ namespace NodePulse.Models
             foreach (var root in roots)
                 ScanJdkRoot(root);
 
-            try
+            var selected = candidates;
+
+            if (selected.Count > 0)
             {
-                result.Sort((a, b) => b.MajorVersion.CompareTo(a.MajorVersion));
+                if (!selected.All(c => c.HasReparsePoint))
+                    selected = selected.Where(c => !c.HasReparsePoint).ToList();
+
+                if (!selected.All(c => c.IsSpecialPath))
+                    selected = selected.Where(c => !c.IsSpecialPath).ToList();
             }
-            catch { }
 
-            return result;
+            return selected
+                .Select(c => c.Info)
+                .OrderBy(j => IsPreferredFolder(j.JavaPath) ? 0 : 1)
+                .ThenBy(GetPriorityDistance)
+                .ThenByDescending(j => j.MajorVersion)
+                .ToList();
         }
-
-        // ================================================================
-        // 探测单个 java 可执行文件
-        // ================================================================
 
         public static JavaInfo? Probe(string javaExePath)
         {
@@ -418,12 +501,61 @@ namespace NodePulse.Models
             catch { return null; }
         }
 
-        // ================================================================
-        // ★ 挑选最合适的 Java
-        //   ★ 参数类型改成 IEnumerable<JavaInfo>，同时兼容 List / ObservableCollection
-        // ================================================================
+        private static int GetPriorityDistance(JavaInfo java)
+        {
+            var version = java.VersionValue;
+            return version is null ? int.MaxValue : Math.Abs(version.Major - 21);
+        }
 
-        public static JavaInfo? PickBest(IEnumerable<JavaInfo> all, int needed)
+        private static bool IsPreferredRuntimePath(string javaPath)
+        {
+            try
+            {
+                var runtimeRoot = Path.Combine(
+                    Services.VersionScanner.MinecraftFolder, "runtime");
+                var full = Path.GetFullPath(javaPath);
+                var root = Path.GetFullPath(runtimeRoot);
+                return full.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
+        private static bool HasReparsePoint(string javaExePath)
+        {
+            try
+            {
+                if (IsPreferredRuntimePath(javaExePath)) return false;
+
+                FileSystemInfo? info = new FileInfo(javaExePath);
+                while (info is not null && !string.IsNullOrEmpty(info.FullName))
+                {
+                    if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                        return true;
+
+                    if (info is FileInfo fileInfo)
+                        info = fileInfo.Directory;
+                    else if (info is DirectoryInfo dirInfo)
+                        info = dirInfo.Parent;
+                    else
+                        break;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool IsSpecialPath(string folder)
+        {
+            if (string.IsNullOrEmpty(folder)) return false;
+
+            var lower = folder.ToLowerInvariant();
+            return lower.Contains("java8path_target_") ||
+                   lower.Contains("javapath_target_") ||
+                   lower.Contains("javatmp") ||
+                   lower.Contains("system32");
+        }
+
+        public static JavaInfo? PickBest(IEnumerable<JavaInfo> all, int needed, int maxMajor = 0)
         {
             try
             {
@@ -432,14 +564,21 @@ namespace NodePulse.Models
                 var list = all as IList<JavaInfo> ?? all.ToList();
                 if (list.Count == 0) return null;
 
-                var exact = list.FirstOrDefault(j => j.MajorVersion == needed);
-                if (exact is not null) return exact;
+                var candidates = list
+                    .Where(j => j.MajorVersion >= needed &&
+                                (maxMajor <= 0 || j.MajorVersion <= maxMajor))
+                    .ToList();
 
-                var bigger = list
-                    .Where(j => j.MajorVersion > needed)
-                    .OrderBy(j => j.MajorVersion)
-                    .FirstOrDefault();
-                if (bigger is not null) return bigger;
+                if (candidates.Count > 0)
+                {
+                    return candidates
+                        .OrderBy(j => IsPreferredFolder(j.JavaPath) ? 0 : 1)
+                        .ThenBy(GetPriorityDistance)
+                        .ThenByDescending(j => j.MajorVersion)
+                        .First();
+                }
+
+                if (maxMajor > 0) return null;
 
                 return list.OrderByDescending(j => j.MajorVersion).FirstOrDefault();
             }

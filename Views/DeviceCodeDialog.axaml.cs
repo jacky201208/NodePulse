@@ -29,7 +29,6 @@ public partial class DeviceCodeDialog : Window
         LinkText.Text = verificationUrl;
         CodeText.Text = userCode;
 
-        // 自动复制到剪贴板
         try
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
@@ -38,7 +37,6 @@ public partial class DeviceCodeDialog : Window
         }
         catch { }
 
-        // 自动打开浏览器
         OpenBrowser();
     }
 

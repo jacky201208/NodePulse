@@ -21,15 +21,9 @@ public partial class CustomDownloadViewModel : ObservableObject
     [ObservableProperty] private double _percent;
     [ObservableProperty] private bool _isDownloading;
 
-    /// <summary>记录上一次自动提取文件名的 URL，用于判断用户是否手动改过 FileName</summary>
     private string _lastAutoUrl = "";
 
-    /// <summary>用于防止初始化时反复写盘</summary>
     private bool _loaded;
-
-    // ----------------------------------------------------------------
-    // 构造：读取上次保存目录
-    // ----------------------------------------------------------------
 
     public CustomDownloadViewModel()
     {
@@ -44,10 +38,6 @@ public partial class CustomDownloadViewModel : ObservableObject
         _loaded = true;
     }
 
-    // ----------------------------------------------------------------
-    // URL 变化时自动提取文件名
-    // ----------------------------------------------------------------
-
     partial void OnUrlChanged(string value)
     {
         var autoName = ExtractFileNameFromUrl(value);
@@ -61,10 +51,6 @@ public partial class CustomDownloadViewModel : ObservableObject
             FileName = autoName;
         }
     }
-
-    // ----------------------------------------------------------------
-    // 保存目录变化时写盘
-    // ----------------------------------------------------------------
 
     partial void OnSaveDirectoryChanged(string value)
     {
@@ -94,10 +80,6 @@ public partial class CustomDownloadViewModel : ObservableObject
         }
     }
 
-    // ----------------------------------------------------------------
-    // 浏览保存目录
-    // ----------------------------------------------------------------
-
     [RelayCommand]
     private async Task BrowseSaveDirectoryAsync()
     {
@@ -107,10 +89,6 @@ public partial class CustomDownloadViewModel : ObservableObject
         if (!string.IsNullOrEmpty(dir))
             SaveDirectory = dir;
     }
-
-    // ----------------------------------------------------------------
-    // 打开保存目录
-    // ----------------------------------------------------------------
 
     [RelayCommand]
     private void OpenFolder()
@@ -153,10 +131,6 @@ public partial class CustomDownloadViewModel : ObservableObject
             StatusMessage = $"打开目录失败：{ex.Message}";
         }
     }
-
-    // ----------------------------------------------------------------
-    // 开始下载
-    // ----------------------------------------------------------------
 
     [RelayCommand]
     private async Task StartDownloadAsync()

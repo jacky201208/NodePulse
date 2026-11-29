@@ -138,8 +138,6 @@ namespace NodePulse.Services
         }
     }
 
-    // ============ JSON 解析模型 ============
-
     public class YggdrasilLoginResult
     {
         public string AccessToken { get; set; } = "";

@@ -26,12 +26,8 @@ namespace NodePulse.Models
         public string ServerName { get; set; } = "";
         public string LastLoginTime { get; set; } = "";
 
-        /// <summary>
-        /// 本地皮肤路径：
-        ///   ""            → 默认（Mojang 官方皮肤 / Steve）
-        ///   "__alex__"    → 默认 Alex
-        ///   绝对路径      → 用户导入的皮肤文件
-        /// </summary>
+        public string MicrosoftRefreshToken { get; set; } = "";
+
         public string LocalSkinPath { get; set; } = "";
 
         public List<ProfileInfo> AvailableProfiles { get; set; } = new();
@@ -44,7 +40,6 @@ namespace NodePulse.Models
             _ => AccountType
         };
 
-        /// <summary>用户名首字母（用于头像兜底/列表展示），不参与序列化。</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public string Initial
         {

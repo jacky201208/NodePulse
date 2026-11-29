@@ -7,10 +7,6 @@ namespace NodePulse.Services
 {
     public static class IconLoader
     {
-        /// <summary>
-        /// 从 Assets/Loaders/{fileName} 加载图标 Bitmap。
-        /// 找不到返回 null。
-        /// </summary>
         public static Bitmap? Load(string fileName)
         {
             try
@@ -26,7 +22,6 @@ namespace NodePulse.Services
                     return new Bitmap(stream);
                 }
 
-                // fallback: 尝试从 exe 目录下的 Assets/Loaders/ 读
                 var diskPath = Path.Combine(AppContext.BaseDirectory,
                     "Assets", "Loaders", fileName);
                 if (File.Exists(diskPath))

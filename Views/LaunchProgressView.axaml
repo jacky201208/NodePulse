@@ -1,0 +1,220 @@
+<UserControl x:Class="NodePulse.Views.LaunchProgressView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.stageIndicator">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.3"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="TextBlock.stageIndicator.active">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="TextBlock.stageIndicator.done">
+            <Setter Property="Foreground" Value="#4ADE80"/>
+        </Style>
+
+        <Style Selector="Ellipse.stageDotPulse">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Fill" Value="{DynamicResource SurfaceSecondaryBrush}"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Fill" Duration="0:0:0.3"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Ellipse.stageDotPulse.active">
+            <Setter Property="Fill" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Ellipse.stageDotPulse.done">
+            <Setter Property="Fill" Value="#4ADE80"/>
+        </Style>
+
+        <Style Selector="Border.pixelBlock">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Opacity" Value="0.25"/>
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        </Style>
+
+        <Style Selector="Button.closeProgressBtn">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="36 14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.3"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.08"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.closeProgressBtn:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.97)"/>
+        </Style>
+        <Style Selector="Button.closeProgressBtn.success">
+            <Setter Property="Background" Value="#4ADE80"/>
+        </Style>
+        <Style Selector="Button.closeProgressBtn.success:pointerover">
+            <Setter Property="Background" Value="#22C55E"/>
+        </Style>
+        <Style Selector="Button.closeProgressBtn.failed">
+            <Setter Property="Background" Value="#EF4444"/>
+        </Style>
+        <Style Selector="Button.closeProgressBtn.failed:pointerover">
+            <Setter Property="Background" Value="#DC2626"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid>
+        <StackPanel VerticalAlignment="Center"
+                     HorizontalAlignment="Center"
+                     Spacing="32"
+                     Width="480">
+            <!-- Title with icon -->
+            <StackPanel Spacing="18" HorizontalAlignment="Center">
+                <Image Source="{Binding Icon}"
+                       Width="52" Height="52"
+                       Stretch="Uniform"
+                       HorizontalAlignment="Center"
+                       IsVisible="{Binding Icon}"/>
+
+                <StackPanel HorizontalAlignment="Center" Spacing="4">
+                    <TextBlock Text="{Binding VersionName}"
+                               FontSize="26"
+                               FontWeight="Bold"
+                               TextTrimming="CharacterEllipsis"
+                               TextAlignment="Center"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock Text="{Binding VersionSubtitle}"
+                               FontSize="14"
+                               TextAlignment="Center"
+                               Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Pixel block wave loader -->
+            <Grid Width="140" Height="130" HorizontalAlignment="Center" Name="AnimContainer">
+                <StackPanel VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Spacing="14">
+                    <Grid Name="BlocksGrid"
+                          Width="76" Height="76"
+                          HorizontalAlignment="Center"
+                          ColumnDefinitions="20,8,20,8,20"
+                          RowDefinitions="20,8,20,8,20">
+                        <Border Name="B00" Grid.Row="0" Grid.Column="0" Classes="pixelBlock"/>
+                        <Border Name="B01" Grid.Row="0" Grid.Column="2" Classes="pixelBlock"/>
+                        <Border Name="B02" Grid.Row="0" Grid.Column="4" Classes="pixelBlock"/>
+                        <Border Name="B10" Grid.Row="2" Grid.Column="0" Classes="pixelBlock"/>
+                        <Border Name="B11" Grid.Row="2" Grid.Column="2" Classes="pixelBlock"/>
+                        <Border Name="B12" Grid.Row="2" Grid.Column="4" Classes="pixelBlock"/>
+                        <Border Name="B20" Grid.Row="4" Grid.Column="0" Classes="pixelBlock"/>
+                        <Border Name="B21" Grid.Row="4" Grid.Column="2" Classes="pixelBlock"/>
+                        <Border Name="B22" Grid.Row="4" Grid.Column="4" Classes="pixelBlock"/>
+                    </Grid>
+
+                    <TextBlock Name="PercentText"
+                               Text="0%"
+                               FontSize="24"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                </StackPanel>
+            </Grid>
+
+            <Border Height="1"
+                    Background="{DynamicResource BorderSubtleBrush}"/>
+
+            <!-- Stage info -->
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="Auto,*">
+                    <TextBlock Text="{Binding StageText}"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Progress, StringFormat={}{0:F0}%}"
+                               FontSize="16"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Right"
+                               Foreground="{DynamicResource AccentBrush}"/>
+                </Grid>
+
+                <!-- Gradient progress bar -->
+                <ProgressBar Name="LaunchProgressBar"
+                             Classes="gradientBar"
+                             Value="0"
+                             Maximum="100"/>
+
+                <TextBlock Text="{Binding DetailText}"
+                           FontSize="13"
+                           TextTrimming="CharacterEllipsis"
+                           TextWrapping="Wrap"
+                           MaxHeight="48"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+            </StackPanel>
+
+            <Border Height="1"
+                    Background="{DynamicResource BorderSubtleBrush}"/>
+
+            <!-- Stage indicators -->
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="Auto,16,Auto,16,Auto"
+                      HorizontalAlignment="Center"
+                      Name="StageIndicatorGrid">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse Name="Dot1" Classes="stageDotPulse"/>
+                        <TextBlock Text="补全文件" Classes="stageIndicator" Name="Stage1"/>
+                    </StackPanel>
+                    <PathIcon Grid.Column="2"
+                              Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                              Width="14" Height="14"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource BorderPrimaryBrush}"/>
+                    <StackPanel Grid.Column="2" Spacing="6" Orientation="Horizontal">
+                        <Ellipse Name="Dot2" Classes="stageDotPulse"/>
+                        <TextBlock Text="启动游戏" Classes="stageIndicator" Name="Stage2"/>
+                    </StackPanel>
+                    <PathIcon Grid.Column="4"
+                              Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                              Width="14" Height="14"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource BorderPrimaryBrush}"/>
+                    <StackPanel Grid.Column="4" Spacing="6" Orientation="Horizontal">
+                        <Ellipse Name="Dot3" Classes="stageDotPulse"/>
+                        <TextBlock Text="等待窗口" Classes="stageIndicator" Name="Stage3"/>
+                    </StackPanel>
+                </Grid>
+
+                <Button Name="CloseBtn"
+                        Classes="closeProgressBtn"
+                        IsVisible="False"
+                        Command="{Binding CloseCommand}">
+                    <TextBlock Text="{Binding CompleteText}"/>
+                </Button>
+
+                <TextBlock Text="{Binding ErrorMessage}"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Foreground="#EF4444"
+                           IsVisible="{Binding IsFailed}"/>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

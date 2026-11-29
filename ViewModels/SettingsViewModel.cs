@@ -35,10 +35,6 @@ namespace NodePulse.ViewModels
 
         public event Action? ReturnRequested;
 
-        // ================================================================
-        // Tab
-        // ================================================================
-
         public ObservableCollection<InstanceTabItem> Tabs { get; } = new();
 
         private InstanceTabKind _selectedTab = InstanceTabKind.Overview;
@@ -73,10 +69,6 @@ namespace NodePulse.ViewModels
             foreach (var t in Tabs) t.IsSelected = (t == tab);
             SelectedTab = tab.Kind;
         }
-
-        // ================================================================
-        // 模组管理
-        // ================================================================
 
         public ObservableCollection<ModInfo> ModList { get; } = new();
 
@@ -273,10 +265,6 @@ namespace NodePulse.ViewModels
             ModStatusText = $"已删除 {selected.Count} 个模组";
         }
 
-        // ================================================================
-        // 实例信息
-        // ================================================================
-
         private MinecraftInstance? _instance;
         public MinecraftInstance? Instance
         {
@@ -299,7 +287,7 @@ namespace NodePulse.ViewModels
         public string InstanceTypeText => Instance?.Type switch
         {
             "release" => "正式版",
-            "snapshot" => "快照",
+            "snapshot" => "预览版",
             _ => Instance?.Type ?? ""
         };
 
@@ -320,7 +308,8 @@ namespace NodePulse.ViewModels
                 var type = InstanceTypeText;
                 var java = Instance?.DisplayJavaMajor ?? 0;
                 var loader = LoaderName;
-                var baseVer = Instance?.InheritsFrom;
+                var baseVer = Instance?.McVersion;
+                if (string.IsNullOrEmpty(baseVer)) baseVer = Instance?.InheritsFrom;
                 if (string.IsNullOrEmpty(baseVer)) baseVer = Instance?.Name ?? "";
 
                 return $"{baseVer}  ·  {type}  ·  Java {java}  ·  {loader}";
@@ -334,10 +323,6 @@ namespace NodePulse.ViewModels
         public string LaunchCountText => LaunchCount <= 0
             ? "从未启动"
             : $"{LaunchCount} 次";
-
-        // ================================================================
-        // 当前实例设置
-        // ================================================================
 
         private InstanceSettings _currentSettings = new();
         public InstanceSettings CurrentSettings
@@ -368,10 +353,6 @@ namespace NodePulse.ViewModels
             set => SetProperty(ref _statusText, value);
         }
 
-        // ================================================================
-        // 设置页 · Java
-        // ================================================================
-
         public ObservableCollection<string> JavaModes { get; } = new()
         {
             "自动选择", "手动指定"
@@ -390,7 +371,18 @@ namespace NodePulse.ViewModels
                 {
                     if (_selectedJava == null && JavaList.Count > 0)
                     {
-                        _selectedJava = JavaInfo.PickBest(JavaList, Instance?.JavaMajor ?? 8)
+                        var range = JavaRequirementHelper.GetRequirement(
+                            string.IsNullOrEmpty(Instance?.McVersion)
+                                ? Instance?.Id
+                                : Instance?.McVersion,
+                            Instance?.LoaderType,
+                            Instance?.LoaderVersion,
+                            Instance?.LoaderType == "optifine",
+                            Instance?.JavaMajor ?? 8,
+                            Instance?.ReleaseTime);
+
+                        _selectedJava = JavaInfo.PickBest(
+                                            JavaList, range.MinMajor, range.MaxMajor)
                                         ?? JavaList.FirstOrDefault();
 
                         if (_selectedJava != null)
@@ -431,10 +423,6 @@ namespace NodePulse.ViewModels
                 }
             }
         }
-
-        // ================================================================
-        // 设置页 · 内存
-        // ================================================================
 
         public bool IsMemoryModeGlobal
         {
@@ -549,10 +537,6 @@ namespace NodePulse.ViewModels
             }
         }
 
-        // ================================================================
-        // 设置页 · 启动选项
-        // ================================================================
-
         public bool InstanceIsolation
         {
             get => _currentSettings.InstanceIsolation;
@@ -604,10 +588,6 @@ namespace NodePulse.ViewModels
             set { _currentSettings.CustomInfo = value; OnPropertyChanged(); }
         }
 
-        // ================================================================
-        // 设置页 · 服务器
-        // ================================================================
-
         public bool OverrideAutoJoinServer
         {
             get => _currentSettings.OverrideAutoJoinServer;
@@ -620,10 +600,6 @@ namespace NodePulse.ViewModels
             set { _currentSettings.AutoJoinServerOverride = value; OnPropertyChanged(); }
         }
 
-        // ================================================================
-        // 设置页 · JVM / 游戏参数
-        // ================================================================
-
         public string JvmArgs
         {
             get => _currentSettings.JvmArgs;
@@ -635,10 +611,6 @@ namespace NodePulse.ViewModels
             get => _currentSettings.GameArgs;
             set { _currentSettings.GameArgs = value; OnPropertyChanged(); }
         }
-
-        // ================================================================
-        // 设置页 · 窗口
-        // ================================================================
 
         public int WindowWidth
         {
@@ -658,10 +630,6 @@ namespace NodePulse.ViewModels
             set { _currentSettings.Fullscreen = value; OnPropertyChanged(); }
         }
 
-        // ================================================================
-        // 导出页
-        // ================================================================
-
         private string _exportName = "";
         public string ExportName
         {
@@ -669,7 +637,7 @@ namespace NodePulse.ViewModels
             set => SetProperty(ref _exportName, value);
         }
 
-        private string _exportVersion = "1.0.3";
+        private string _exportVersion = "1.0.0";
         public string ExportVersion
         {
             get => _exportVersion;
@@ -715,9 +683,17 @@ namespace NodePulse.ViewModels
             set => SetProperty(ref _exportProgress, value);
         }
 
-        // ================================================================
-        // Commands
-        // ================================================================
+        private bool _isDeleteDialogOpen;
+        public bool IsDeleteDialogOpen
+        {
+            get => _isDeleteDialogOpen;
+            set => SetProperty(ref _isDeleteDialogOpen, value);
+        }
+
+        public string DeleteDialogMessage =>
+            $"确定要删除实例 \"{SelectedVersionName}\" 吗？\n\n" +
+            $"将删除目录：\nversions\\{SelectedVersionName}\\\n\n" +
+            "此操作不可恢复！";
 
         public AsyncRelayCommand RefreshJavaListCommand { get; }
         public RelayCommand SaveSettingsCommand { get; }
@@ -727,13 +703,11 @@ namespace NodePulse.ViewModels
         public RelayCommand OpenSavesFolderCommand { get; }
         public AsyncRelayCommand RepairFilesCommand { get; }
         public AsyncRelayCommand ResetSettingsCommand { get; }
-        public AsyncRelayCommand DeleteInstanceCommand { get; }
+        public RelayCommand DeleteInstanceCommand { get; }
+        public AsyncRelayCommand ConfirmDeleteCommand { get; }
+        public RelayCommand CancelDeleteCommand { get; }
 
         public AsyncRelayCommand ExportCommand { get; }
-
-        // ================================================================
-        // 构造
-        // ================================================================
 
         public SettingsViewModel(IDialogService dialogService)
         {
@@ -770,7 +744,9 @@ namespace NodePulse.ViewModels
             OpenSavesFolderCommand = new RelayCommand(OpenSavesFolder);
             RepairFilesCommand = new AsyncRelayCommand(RepairFilesAsync);
             ResetSettingsCommand = new AsyncRelayCommand(ResetSettingsAsync);
-            DeleteInstanceCommand = new AsyncRelayCommand(DeleteInstanceAsync);
+            DeleteInstanceCommand = new RelayCommand(() => IsDeleteDialogOpen = true);
+            ConfirmDeleteCommand = new AsyncRelayCommand(DeleteInstanceAsync);
+            CancelDeleteCommand = new RelayCommand(() => IsDeleteDialogOpen = false);
 
             ExportCommand = new AsyncRelayCommand(ExportAsync, () => !IsExporting);
 
@@ -784,10 +760,6 @@ namespace NodePulse.ViewModels
             DisableSelectedModsCommand = new AsyncRelayCommand(DisableSelectedModsAsync);
             DeleteSelectedModsCommand = new AsyncRelayCommand(DeleteSelectedModsAsync);
         }
-
-        // ================================================================
-        // 载入
-        // ================================================================
 
         public async Task LoadDataAsync()
         {
@@ -837,8 +809,21 @@ namespace NodePulse.ViewModels
                         StringComparison.OrdinalIgnoreCase));
 
                 if (_selectedJava == null)
-                    _selectedJava = JavaInfo.PickBest(JavaList, Instance?.JavaMajor ?? 8)
+                {
+                    var range = JavaRequirementHelper.GetRequirement(
+                        string.IsNullOrEmpty(Instance?.McVersion)
+                            ? Instance?.Id
+                            : Instance?.McVersion,
+                        Instance?.LoaderType,
+                        Instance?.LoaderVersion,
+                        Instance?.LoaderType == "optifine",
+                        Instance?.JavaMajor ?? 8,
+                        Instance?.ReleaseTime);
+
+                    _selectedJava = JavaInfo.PickBest(
+                                        JavaList, range.MinMajor, range.MaxMajor)
                                     ?? JavaList.FirstOrDefault();
+                }
 
                 if (_selectedJava != null)
                 {
@@ -919,10 +904,6 @@ namespace NodePulse.ViewModels
                 : $"共 {JavaList.Count} 个 Java";
         }
 
-        // ================================================================
-        // 保存
-        // ================================================================
-
         private void SaveSettings()
         {
             if (string.IsNullOrWhiteSpace(SelectedVersionName))
@@ -986,10 +967,6 @@ namespace NodePulse.ViewModels
             }
             catch { }
         }
-
-        // ================================================================
-        // 概览页 · 快捷操作
-        // ================================================================
 
         private string InstanceFolder => Path.Combine(
             VersionScanner.MinecraftFolder, "versions", SelectedVersionName);
@@ -1080,12 +1057,7 @@ namespace NodePulse.ViewModels
         {
             if (string.IsNullOrWhiteSpace(SelectedVersionName)) return;
 
-            var confirm = await _dialogService.ShowConfirmAsync(
-                "删除实例",
-                $"确定要删除实例 \"{SelectedVersionName}\" 吗？\n\n" +
-                $"将删除目录：\nversions\\{SelectedVersionName}\\\n\n" +
-                "此操作不可恢复！");
-            if (!confirm) return;
+            IsDeleteDialogOpen = false;
 
             try
             {
@@ -1094,8 +1066,6 @@ namespace NodePulse.ViewModels
                     await Task.Run(() => Directory.Delete(dir, recursive: true));
 
                 StatusText = "已删除";
-                await _dialogService.ShowMessageAsync("删除成功",
-                    $"实例 \"{SelectedVersionName}\" 已删除。");
                 ReturnRequested?.Invoke();
             }
             catch (Exception ex)
@@ -1104,10 +1074,6 @@ namespace NodePulse.ViewModels
                 await _dialogService.ShowMessageAsync("删除失败", ex.Message);
             }
         }
-
-        // ================================================================
-        // 导出页
-        // ================================================================
 
         private async Task ExportAsync()
         {
@@ -1248,10 +1214,6 @@ namespace NodePulse.ViewModels
             if (string.IsNullOrEmpty(s)) return "";
             return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
         }
-
-        // ================================================================
-        // 工具
-        // ================================================================
 
         private static void OpenFolderInExplorer(string path)
         {

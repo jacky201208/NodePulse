@@ -26,10 +26,6 @@ namespace NodePulse.Services
             "https://bmclapi2.bangbang93.com/quilt-meta/v3/versions/loader/{0}/{1}/profile/json"
         };
 
-        // ================================================================
-        // 生成 Quilt profile JSON：拉取 Quilt profile + 原版 JSON，合并成独立版本
-        // ================================================================
-
         public static async Task GenerateProfileAsync(
             string mcVersion, string loaderVersion, string targetName)
         {

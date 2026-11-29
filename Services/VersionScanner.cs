@@ -21,32 +21,43 @@ namespace NodePulse.Services
                     if (_mcFolder is not null) return _mcFolder;
 
                     var g = GlobalSettings.Load();
-                    _mcFolder = !string.IsNullOrEmpty(g.MinecraftFolder)
+                    _mcFolder = !string.IsNullOrWhiteSpace(g.MinecraftFolder)
                         ? g.MinecraftFolder
-                        : Path.Combine(AppContext.BaseDirectory, ".minecraft");
+                        : DefaultMinecraftFolder;
 
+                    EnsureFolderExists(_mcFolder);
                     return _mcFolder;
                 }
                 catch
                 {
-                    return Path.Combine(AppContext.BaseDirectory, ".minecraft");
+                    _mcFolder = DefaultMinecraftFolder;
+                    EnsureFolderExists(_mcFolder);
+                    return _mcFolder;
                 }
             }
             set { _mcFolder = value; }
         }
 
-        public static void EnsureFolders()
+        public static string DefaultMinecraftFolder =>
+            Path.Combine(AppContext.BaseDirectory, ".minecraft");
+
+        public static void EnsureFolderExists(string folder)
         {
             try
             {
-                if (!Directory.Exists(MinecraftFolder))
-                    Directory.CreateDirectory(MinecraftFolder);
+                if (!Directory.Exists(folder))
+                    Directory.CreateDirectory(folder);
 
-                var versions = Path.Combine(MinecraftFolder, "versions");
+                var versions = Path.Combine(folder, "versions");
                 if (!Directory.Exists(versions))
                     Directory.CreateDirectory(versions);
             }
             catch { }
+        }
+
+        public static void EnsureFolders()
+        {
+            EnsureFolderExists(MinecraftFolder);
         }
 
         public static List<string> GetInstalledVersions()
@@ -77,10 +88,6 @@ namespace NodePulse.Services
             return result;
         }
 
-        // ================================================================
-        // ★ 查找用户已有的原版目录
-        // ================================================================
-
         public static string? FindVanillaDir(string mcFolder, string mcVersion)
         {
             try
@@ -110,7 +117,6 @@ namespace NodePulse.Services
                             if (!string.Equals(id, mcVersion, StringComparison.OrdinalIgnoreCase))
                                 continue;
 
-                            // 必须是干净原版（不能有 inheritsFrom）
                             if (root["inheritsFrom"] != null) continue;
 
                             var mainClass = root["mainClass"]?.GetValue<string>() ?? "";
@@ -140,13 +146,6 @@ namespace NodePulse.Services
             return false;
         }
 
-        // ================================================================
-        // ★★★ 关键修复：合并原版 JSON 到目标版本
-        //   1. libs：目标(loader)的在前、原版的在后；同 key 目标覆盖原版
-        //   2. arguments：原版在前、目标在后
-        //   3. 其他字段：目标优先
-        // ================================================================
-
         public static void MergeWithVanilla(
             string mcFolder, string targetDir, string targetName, string mcVersion)
         {
@@ -154,7 +153,6 @@ namespace NodePulse.Services
             {
                 var targetJson = Path.Combine(targetDir, targetName + ".json");
 
-                // 目标 JSON 不存在 → 从目录里挑最大的当源，并改成 targetName.json
                 if (!File.Exists(targetJson))
                 {
                     var jsons = Directory.GetFiles(targetDir, "*.json")
@@ -171,7 +169,6 @@ namespace NodePulse.Services
                 }
                 else
                 {
-                    // 清理目录里多余的 JSON
                     foreach (var f in Directory.GetFiles(targetDir, "*.json"))
                     {
                         if (string.Equals(f, targetJson, StringComparison.OrdinalIgnoreCase))
@@ -218,7 +215,6 @@ namespace NodePulse.Services
                     $"[VersionScanner] 处理版本 JSON 失败：{ex.Message}");
             }
 
-            // 复制原版 jar（如果目标没有）
             try
             {
                 var vanillaJar = Path.Combine(
@@ -235,17 +231,8 @@ namespace NodePulse.Services
             }
         }
 
-        /// <summary>
-        /// ★★★ 修复版：把 vanilla 合并进 loader 里
-        ///   - libraries：loader 的库在前（优先），vanilla 独有库在后
-        ///     同 group:artifact[:classifier] 的 key 由 loader 覆盖 vanilla
-        ///   - arguments：vanilla 在前、loader 在后（loader 追加/覆盖）
-        /// </summary>
         private static void MergeVanillaInto(JsonObject loader, JsonObject vanilla)
         {
-            // ============================================================
-            // 1. libraries：loader 的在前，vanilla 独有在后，按 key 去重
-            // ============================================================
             var mergedLibs = new JsonArray();
 
             var loaderLibs = loader["libraries"] as JsonArray;
@@ -253,7 +240,6 @@ namespace NodePulse.Services
 
             var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            // 1a. 先加 loader 的所有库
             if (loaderLibs != null)
             {
                 foreach (var libNode in loaderLibs)
@@ -265,23 +251,19 @@ namespace NodePulse.Services
                 }
             }
 
-            // 1b. 再加 vanilla 独有的库（跳过被 loader 覆盖的 key）
             if (vanillaLibs != null)
             {
                 foreach (var libNode in vanillaLibs)
                 {
                     var key = GetLibKey(libNode as JsonObject);
                     if (!string.IsNullOrEmpty(key) && !seenKeys.Add(key))
-                        continue; // 已被 loader 覆盖
+                        continue;
                     mergedLibs.Add(libNode?.DeepClone());
                 }
             }
 
             loader["libraries"] = mergedLibs;
 
-            // ============================================================
-            // 2. arguments：vanilla 在前、loader 在后
-            // ============================================================
             var mergedJvm = new JsonArray();
             var mergedGame = new JsonArray();
 
@@ -307,9 +289,6 @@ namespace NodePulse.Services
                 ["game"] = mergedGame
             };
 
-            // ============================================================
-            // 3. 其他标量字段：loader 优先；loader 没有的从 vanilla 补
-            // ============================================================
             string[] carryFields =
             {
                 "assets", "assetIndex", "downloads", "javaVersion",
@@ -323,13 +302,6 @@ namespace NodePulse.Services
             }
         }
 
-        /// <summary>
-        /// 提取 maven name 的"去重键"：group:artifact[:classifier]
-        /// 例如：
-        ///   net.minecraftforge:forge:1.20.1-47.3.0   → net.minecraftforge:forge
-        ///   org.lwjgl:lwjgl:3.3.1:natives-windows    → org.lwjgl:lwjgl:natives-windows
-        ///   com.mojang:brigadier:1.0.18@jar           → com.mojang:brigadier
-        /// </summary>
         private static string GetLibKey(JsonObject? lib)
         {
             if (lib == null) return "";
@@ -350,10 +322,6 @@ namespace NodePulse.Services
                 ? $"{group}:{artifact}"
                 : $"{group}:{artifact}:{classifier}";
         }
-
-        // ================================================================
-        // 备份 / 还原原版目录
-        // ================================================================
 
         public static string? BackupVanillaDir(string mcFolder, string mcVersion)
         {

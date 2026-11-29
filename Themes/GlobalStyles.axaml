@@ -1,7 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- ★ 全局统一按钮样式：与"启动游戏"按钮一致的蓝→青渐变 -->
     <Style Selector="Button">
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -29,11 +28,6 @@
         <Setter Property="Cursor" Value="Arrow"/>
     </Style>
 
-    <!-- ============================================================ -->
-    <!-- ★ 统一语义按钮体系：全局只此一份，供所有页面复用，保证各页面按钮风格一致 -->
-    <!-- ============================================================ -->
-
-    <!-- 次级/工具按钮（渐变主色，圆角与全局默认一致 10） -->
     <Style Selector="Button.toolBtn, Button.accentBtn">
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="CornerRadius" Value="10"/>
@@ -54,7 +48,6 @@
         <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
     </Style>
 
-    <!-- 危险按钮（删除/取消等） -->
     <Style Selector="Button.dangerBtn">
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="CornerRadius" Value="10"/>
@@ -75,7 +68,6 @@
         <Setter Property="Background" Value="#B84455"/>
     </Style>
 
-    <!-- 成功/保存按钮 -->
     <Style Selector="Button.saveBtn, Button.successBtn">
         <Setter Property="Width" Value="120"/>
         <Setter Property="Height" Value="40"/>
@@ -98,7 +90,6 @@
         <Setter Property="Background" Value="{DynamicResource ButtonSuccessDarkBrush}"/>
     </Style>
 
-    <!-- 取消下载任务按钮（小号危险按钮） -->
     <Style Selector="Button.cancelJobBtn">
         <Setter Property="Width" Value="80"/>
         <Setter Property="Height" Value="30"/>
@@ -121,7 +112,6 @@
         <Setter Property="Background" Value="#B84455"/>
     </Style>
 
-    <!-- 圆形返回按钮（统一 42×42） -->
     <Style Selector="Button.backCircleBtn">
         <Setter Property="Width" Value="42"/>
         <Setter Property="Height" Value="42"/>
@@ -143,5 +133,57 @@
     </Style>
     <Style Selector="Button.backCircleBtn:pressed">
         <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+    </Style>
+
+    <Style Selector="Button.backIconBtn">
+        <Setter Property="Width" Value="38"/>
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <PathIcon Data="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"
+                              Width="18" Height="18"
+                              Foreground="{DynamicResource TextPrimaryBrush}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.backIconBtn:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.backIconBtn:pressed">
+        <Setter Property="Background" Value="{DynamicResource SurfacePressedBrush}"/>
+    </Style>
+
+    <!-- ★ 蓝绿渐变进度条（圆角轨道 + 渐变填充） -->
+    <Style Selector="ProgressBar.gradientBar">
+        <Setter Property="Height" Value="8"/>
+        <Setter Property="MinHeight" Value="8"/>
+        <Setter Property="Background" Value="{DynamicResource ProgressTrackBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource ProgressGradientBrush}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <Border Name="PART_Track"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="4"/>
+                    <Border Name="PART_Indicator"
+                            Background="{TemplateBinding Foreground}"
+                            CornerRadius="4"
+                            HorizontalAlignment="Left"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
     </Style>
 </Styles>

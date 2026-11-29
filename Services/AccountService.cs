@@ -61,13 +61,11 @@ namespace NodePulse.Services
                    ?? store.Accounts[0];
         }
 
-        /// <summary>获取全部账号列表。</summary>
         public static List<Account> GetAll()
         {
             return Load().Accounts;
         }
 
-        /// <summary>将指定账号设为当前账号。</summary>
         public static bool SetCurrent(string accountId)
         {
             var store = Load();
