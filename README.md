@@ -18,8 +18,8 @@
 ## 交流反馈
 
 - [提交 Issue](https://github.com/jacky201208/NodePulse/issues)
-- [加入 QQ 群](https://qm.qq.com/q/CGpWgHmSTm)
+- [加入 QQ 群](https://qun.qq.com/universal-share/share?ac=1&authKey=pnTJeC9Mdo4Wrx//KkgpYrelU4okCYmKiAkB89DVnaBvcGtGf1T6JyMHghI/FYge&busi_data=eyJncm91cENvZGUiOiIzODY0NjQyNjQiLCJ0b2tlbiI6IlZXc2Z1WTdyelFqWTBhQzFod01MUDJNUnJGRHgrNW1tZGI3akVsKzU5QjRQcEIweld0U1lCTzRweXlpZHlGOWciLCJ1aW4iOiIyODI0Njc4MDA5In0=&data=W4U_AeJa66v2CCksRvwqV9Lf2egcQ-Jc6SzBEeH6ggh05nqJZfv6vCvaOf1hbDKN0EpYCvE9e74wzcg8E6B8h79XwvwPBlLFJESChaeXEv0&svctype=5&tempid=h5_group_info)
 
 ## 许可证
 
-MIT License
+GPL-3.0
