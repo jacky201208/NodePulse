@@ -87,12 +87,12 @@ namespace NodePulse.Services
                         return await resp.Content.ReadAsStringAsync(ct);
 
                     System.Diagnostics.Debug.WriteLine(
-                        $"[CurseForge] 瀹樻柟 API 杩斿洖 {resp.StatusCode}锛屽洖閫€闀滃儚");
+                        $"[CurseForge] 官方 API 返回 {resp.StatusCode}，回退镜像");
                 }
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine(
-                        $"[CurseForge] 瀹樻柟 API 澶辫触锛歿ex.Message}锛屽洖閫€闀滃儚");
+                        $"[CurseForge] 官方 API 失败：{ex.Message}，回退镜像");
                 }
             }
 
@@ -102,7 +102,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 闀滃儚璇锋眰澶辫触锛歿ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 镜像请求失败：{ex.Message}");
                 return null;
             }
         }
@@ -144,7 +144,7 @@ namespace NodePulse.Services
                 if (json == null)
                 {
                     System.Diagnostics.Debug.WriteLine(
-                        $"[CurseForge] SearchModsAsync: 鍝嶅簲涓虹┖ query={query} offset={offset}");
+                        $"[CurseForge] SearchModsAsync: 响应为空 query={query} offset={offset}");
                     return null;
                 }
 
@@ -152,13 +152,13 @@ namespace NodePulse.Services
                 if (result == null)
                 {
                     System.Diagnostics.Debug.WriteLine(
-                        $"[CurseForge] SearchModsAsync: JSON 鍙嶅簭鍒楀寲澶辫触, 鍓?00瀛楃: {json[..Math.Min(200, json.Length)]}");
+                        $"[CurseForge] SearchModsAsync: JSON 反序列化失败, 前200字符: {json[..Math.Min(200, json.Length)]}");
                 }
                 return result;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 鎼滅储澶辫触: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 搜索失败: {ex.Message}");
                 return null;
             }
         }
@@ -178,7 +178,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 鑾峰彇璇︽儏澶辫触: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 获取详情失败: {ex.Message}");
                 return null;
             }
         }
@@ -198,7 +198,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 鑾峰彇椤圭洰浠嬬粛澶辫触: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 获取项目介绍失败: {ex.Message}");
                 return null;
             }
         }
@@ -218,7 +218,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 鑾峰彇鏂囦欢鍒楄〃澶辫触: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 获取文件列表失败: {ex.Message}");
                 return new();
             }
         }
@@ -273,7 +273,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 鑾峰彇鏂囦欢鍒嗛〉澶辫触: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 获取文件分页失败: {ex.Message}");
                 return new();
             }
         }
@@ -308,7 +308,7 @@ namespace NodePulse.Services
                     if (!resp.IsSuccessStatusCode)
                     {
                         System.Diagnostics.Debug.WriteLine(
-                            $"[CurseForge] 鎵归噺鏂囦欢鏌ヨ杩斿洖 {resp.StatusCode}");
+                            $"[CurseForge] 批量文件查询返回 {resp.StatusCode}");
                         continue;
                     }
 
@@ -323,7 +323,7 @@ namespace NodePulse.Services
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine(
-                        $"[CurseForge] 鎵归噺鏂囦欢鏌ヨ澶辫触锛歿ex.Message}");
+                        $"[CurseForge] 批量文件查询失败：{ex.Message}");
                 }
             }
 
@@ -386,7 +386,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 鑾峰彇涓嬭浇閾炬帴澶辫触: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 获取下载链接失败: {ex.Message}");
                 return null;
             }
         }
@@ -409,7 +409,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 鑾峰彇鏂囦欢璇︽儏澶辫触: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 获取文件详情失败: {ex.Message}");
                 return null;
             }
         }
@@ -427,7 +427,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] CDN 鎺㈡祴澶辫触 {url}: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] CDN 探测失败 {url}: {ex.Message}");
                 return false;
             }
         }
@@ -448,7 +448,7 @@ namespace NodePulse.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CurseForge] 鍥炬爣鍔犺浇澶辫触: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[CurseForge] 图标加载失败: {ex.Message}");
                 return null;
             }
         }
@@ -462,7 +462,7 @@ namespace NodePulse.Services
         {
             var downloadUrl = await GetDownloadUrlAsync(addonId, fileId, ct);
             if (string.IsNullOrEmpty(downloadUrl))
-                throw new Exception("鏃犳硶鑾峰彇涓嬭浇閾炬帴锛堣椤圭洰鍙兘绂佹绗笁鏂逛笅杞斤級");
+                throw new Exception("无法获取下载链接（该项目可能禁止第三方下载）");
 
             await ModrinthService.DownloadUrlToPathAsync(downloadUrl, targetPath, progress, ct);
         }

@@ -11,8 +11,7 @@ namespace NodePulse.Services
 {
     public static partial class MicrosoftAuth
     {
-        private const string DefaultClientId =
-            "aab32d8a-26a0-4cd7-aa4e-8b01f706a5ad";
+        private const string DefaultClientId = "";
 
         private static string _overrideClientId = DefaultClientId;
 
@@ -33,6 +32,19 @@ namespace NodePulse.Services
 
                 if (!string.IsNullOrWhiteSpace(_overrideClientId))
                     return _overrideClientId;
+
+                try
+                {
+                    var secretsPath = Path.Combine(AppContext.BaseDirectory, "secrets.json");
+                    if (File.Exists(secretsPath))
+                    {
+                        var node = JsonNode.Parse(File.ReadAllText(secretsPath));
+                        var id = node?["azure_client_id"]?.GetValue<string>();
+                        if (!string.IsNullOrWhiteSpace(id))
+                            return id.Trim();
+                    }
+                }
+                catch { }
 
                 return DefaultClientId;
             }
@@ -59,7 +71,7 @@ namespace NodePulse.Services
             try
             {
                 if (string.IsNullOrWhiteSpace(ClientId))
-                    return (null, "鏈厤缃井杞櫥褰?Client ID锛岃璁剧疆鐜鍙橀噺 NODEPULSE_AZURE_CLIENT_ID");
+                    return (null, "未配置微软登录 Client ID，请设置环境变量 NODEPULSE_AZURE_CLIENT_ID");
 
                 var form = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
@@ -74,7 +86,7 @@ namespace NodePulse.Services
                 if (!resp.IsSuccessStatusCode)
                 {
                     var desc = TryGetNode(text)?["error_description"]?.GetValue<string>();
-                    return (null, desc ?? $"鑾峰彇璁惧鐮佸け璐ワ紙HTTP {(int)resp.StatusCode}锛?);
+                    return (null, desc ?? $"获取设备码失败（HTTP {(int)resp.StatusCode}）");
                 }
 
                 var node = JsonNode.Parse(text);
@@ -89,11 +101,11 @@ namespace NodePulse.Services
             }
             catch (TaskCanceledException)
             {
-                return (null, "璇锋眰瓒呮椂锛岃妫€鏌ョ綉缁?);
+                return (null, "请求超时，请检查网络");
             }
             catch (HttpRequestException ex)
             {
-                return (null, $"缃戠粶閿欒锛歿ex.Message}");
+                return (null, $"网络错误：{ex.Message}");
             }
             catch (Exception ex)
             {
@@ -110,7 +122,7 @@ namespace NodePulse.Services
             while (ct.IsCancellationRequested == false)
             {
                 if ((DateTime.UtcNow - started).TotalSeconds > device.ExpiresIn)
-                    return (null, "鎺堟潈宸茶繃鏈燂紝璇烽噸鏂扮櫥褰?, true);
+                    return (null, "授权已过期，请重新登录", true);
 
                 try
                 {
@@ -137,13 +149,13 @@ namespace NodePulse.Services
                         }
 
                         if (err == "authorization_declined")
-                            return (null, "鐢ㄦ埛鎷掔粷浜嗘巿鏉?, true);
+                            return (null, "用户拒绝了授权", true);
 
                         if (err == "expired_token")
-                            return (null, "鎺堟潈宸茶繃鏈燂紝璇烽噸鏂扮櫥褰?, true);
+                            return (null, "授权已过期，请重新登录", true);
 
                         var desc = node?["error_description"]?.GetValue<string>();
-                        return (null, desc ?? $"鐧诲綍澶辫触锛圚TTP {(int)resp.StatusCode}锛?, true);
+                        return (null, desc ?? $"登录失败（HTTP {(int)resp.StatusCode}）", true);
                     }
 
                     var okNode = JsonNode.Parse(text);
@@ -160,7 +172,7 @@ namespace NodePulse.Services
                 }
                 catch (HttpRequestException ex)
                 {
-                    return (null, $"缃戠粶閿欒锛歿ex.Message}", true);
+                    return (null, $"网络错误：{ex.Message}", true);
                 }
                 catch (Exception ex)
                 {
@@ -194,7 +206,7 @@ namespace NodePulse.Services
 
                 string uhs = xbl?.DisplayClaims?.Xui?[0]?.Uhs ?? "";
                 if (string.IsNullOrEmpty(uhs))
-                    return (null, "鏃犳硶瑙ｆ瀽 Xbox 韬唤鏍囪瘑", true);
+                    return (null, "无法解析 Xbox 身份标识", true);
 
                 var xsts = await DoPostJsonAsync<XstsResponse>
                     (XstsAuthorize, new Dictionary<string, object>
@@ -209,7 +221,7 @@ namespace NodePulse.Services
                     }, msaAccessToken, needBearer: false);
 
                 if (xsts == null || string.IsNullOrEmpty(xsts.Token))
-                    return (null, "鏃犳硶鑾峰彇娓告垙鏈嶅姟鎺堟潈锛堣纭璇ヨ处鍙峰凡璐拱 Minecraft锛?, true);
+                    return (null, "无法获取游戏服务授权（请确认该账号已购买 Minecraft）", true);
 
                 var xui = xsts.DisplayClaims?.Xui;
                 var gamerTag = (xui != null && xui.Count > 0) ? xui[0].Gtg : "";
@@ -223,13 +235,13 @@ namespace NodePulse.Services
                     }, msaAccessToken, needBearer: false);
 
                 if (mc == null || string.IsNullOrEmpty(mc.AccessToken))
-                    return (null, "鏃犳硶鐧诲綍 Minecraft 鏈嶅姟", true);
+                    return (null, "无法登录 Minecraft 服务", true);
 
                 var profile = await DoGetJsonAsync<MinecraftProfile>
                     (MinecraftProfile, mc.AccessToken);
 
                 if (profile == null || string.IsNullOrEmpty(profile.Name))
-                    return (null, "鏈壘鍒版父鎴忚鑹诧紝璇峰厛璐拱骞跺垱寤鸿鑹?, true);
+                    return (null, "未找到游戏角色，请先购买并创建角色", true);
 
                 return (new MicrosoftLoginResult
                 {
@@ -319,13 +331,13 @@ namespace NodePulse.Services
                     switch (xerr)
                     {
                         case 2148916233:
-                            throw new Exception("璇ヨ处鍙锋湭璐拱 Minecraft Java 鐗堬紝璇峰厛璐拱娓告垙");
+                            throw new Exception("该账号未购买 Minecraft Java 版，请先购买游戏");
                         case 2148916238:
-                            throw new Exception("鏃犳硶鐧诲綍 Minecraft锛岃纭宸茶喘涔?Java 鐗堝苟缁戝畾鍒板井杞处鍙?);
+                            throw new Exception("无法登录 Minecraft，请确认已购买 Java 版并绑定到微软账号");
                         case 2148916235:
-                            throw new Exception("鎮ㄦ墍鍦ㄧ殑鍦板尯鏃犳硶浣跨敤璇ユ湇鍔?);
+                            throw new Exception("您所在的地区无法使用该服务");
                         default:
-                            throw new Exception($"Xbox 鐧诲綍琚嫆缁濓紙閿欒鐮?{xerr}锛?);
+                            throw new Exception($"Xbox 登录被拒绝（错误码 {xerr}）");
                     }
                 }
 
@@ -333,7 +345,7 @@ namespace NodePulse.Services
                 if (!string.IsNullOrEmpty(desc))
                     throw new Exception(desc);
 
-                throw new Exception($"鐧诲綍澶辫触锛圚TTP {(int)resp.StatusCode}锛?);
+                throw new Exception($"登录失败（HTTP {(int)resp.StatusCode}）");
             }
 
             return System.Text.Json.JsonSerializer.Deserialize<T>(text);
@@ -350,7 +362,7 @@ namespace NodePulse.Services
             var resp = await _http.SendAsync(msg);
             var text = await resp.Content.ReadAsStringAsync();
             if (!resp.IsSuccessStatusCode)
-                throw new Exception($"鑾峰彇璧勬枡澶辫触锛圚TTP {(int)resp.StatusCode}锛?);
+                throw new Exception($"获取资料失败（HTTP {(int)resp.StatusCode}）");
 
             return System.Text.Json.JsonSerializer.Deserialize<T>(text);
         }
