@@ -84,8 +84,7 @@ namespace NodePulse.ViewModels
         public RelayCommand<SettingsTabItem> SelectTabCommand { get; }
         public RelayCommand<string> OpenUrlCommand { get; }
 
-        public string LauncherDataDir =>
-            Path.Combine(AppContext.BaseDirectory, ".NodePulse");
+        public string LauncherDataDir => PathHelper.DataDirectory;
 
         private string _cacheSizeText = "计算中...";
         public string CacheSizeText
@@ -416,6 +415,13 @@ namespace NodePulse.ViewModels
                 _selectedUpdateSource = value;
                 OnPropertyChanged();
             }
+        }
+
+        private bool _autoCheckUpdate = true;
+        public bool AutoCheckUpdate
+        {
+            get => _autoCheckUpdate;
+            set { _autoCheckUpdate = value; OnPropertyChanged(); }
         }
 
         private string _updateStatusText = "";
@@ -797,6 +803,7 @@ namespace NodePulse.ViewModels
             OnPropertyChanged(nameof(IsLightTheme));
 
             SelectedUpdateSource = UpdateSourceToDisplay(g.UpdateSource);
+            AutoCheckUpdate = g.AutoCheckUpdate;
 
             _ = RefreshCacheSizeAsync();
 
@@ -839,6 +846,7 @@ namespace NodePulse.ViewModels
                 g.AutoJoinServer = AutoJoinServer?.Trim() ?? "";
 
                 g.UpdateSource = UpdateSourceToModel();
+                g.AutoCheckUpdate = AutoCheckUpdate;
 
                 await Task.Run(() =>
                 {
@@ -946,10 +954,10 @@ namespace NodePulse.ViewModels
                 int deleted = 0;
                 var candidates = new[]
                 {
-                    Path.Combine(AppContext.BaseDirectory, "mc-latest.log"),
-                    Path.Combine(AppContext.BaseDirectory, "last_launch_args.txt"),
-                    Path.Combine(AppContext.BaseDirectory, "failed_downloads.txt"),
-                    Path.Combine(AppContext.BaseDirectory, "crash.log")
+                    Path.Combine(PathHelper.LogsDirectory, "mc-latest.log"),
+                    Path.Combine(PathHelper.LogsDirectory, "last_launch_args.txt"),
+                    Path.Combine(PathHelper.LogsDirectory, "failed_downloads.txt"),
+                    Path.Combine(PathHelper.LogsDirectory, "crash.log")
                 };
 
                 foreach (var f in candidates)

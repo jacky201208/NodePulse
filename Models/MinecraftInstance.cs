@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using Avalonia.Media.Imaging;
+using NodePulse.Helpers;
 using NodePulse.Services;
 
 namespace NodePulse.Models
@@ -83,7 +84,7 @@ namespace NodePulse.Models
         }
 
         private static string GetLogPath()
-            => Path.Combine(AppContext.BaseDirectory, "instance-scan.log");
+            => Path.Combine(PathHelper.LogsDirectory, "instance-scan.log");
 
         private static void Log(string msg)
         {

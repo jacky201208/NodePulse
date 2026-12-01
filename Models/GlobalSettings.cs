@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NodePulse.Helpers;
 
 namespace NodePulse.Models
 {
@@ -61,6 +62,9 @@ namespace NodePulse.Models
         [JsonPropertyName("updateSource")]
         public string UpdateSource { get; set; } = "auto";
 
+        [JsonPropertyName("autoCheckUpdate")]
+        public bool AutoCheckUpdate { get; set; } = true;
+
         [JsonPropertyName("firstRunComplete")]
         public bool FirstRunComplete { get; set; } = false;
 
@@ -93,11 +97,26 @@ namespace NodePulse.Models
             WriteIndented = true
         };
 
+        private static bool _migrated;
+
         public static string GetSettingsPath()
         {
             try
             {
-                return Path.Combine(AppContext.BaseDirectory, "global-settings.json");
+                var target = Path.Combine(PathHelper.DataDirectory, "global-settings.json");
+                if (!_migrated)
+                {
+                    _migrated = true;
+                    try
+                    {
+                        var legacy = Path.Combine(
+                            PathHelper.LauncherDirectory, "global-settings.json");
+                        if (File.Exists(legacy) && !File.Exists(target))
+                            File.Move(legacy, target);
+                    }
+                    catch { }
+                }
+                return target;
             }
             catch
             {

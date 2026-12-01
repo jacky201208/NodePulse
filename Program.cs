@@ -17,7 +17,7 @@ internal class Program
         {
             try
             {
-                var logPath = Path.Combine(AppContext.BaseDirectory, "crash.log");
+                var logPath = Path.Combine(NodePulse.Helpers.PathHelper.LogsDirectory, "crash.log");
                 File.WriteAllText(logPath,
                     $"=== {DateTime.Now} ==={Environment.NewLine}{ex}");
             }

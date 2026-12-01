@@ -24,14 +24,14 @@ $commonArgs = @(
     "-p:DebugSymbols=false"
 )
 
-# 平台列表
+# 平台列表（产物名需与更新器 UpdateService.GetPlatformAssetName 保持一致）
 $platforms = @(
-    @{RID="win-x64";    Out="NodePulse-v1.0.4-win-x64.exe"},
-    @{RID="win-arm64";  Out="NodePulse-v1.0.4-win-arm64.exe"},
-    @{RID="linux-x64";  Out="NodePulse-v1.0.4-linux-x64"},
-    @{RID="linux-arm64";Out="NodePulse-v1.0.4-linux-arm64"},
-    @{RID="osx-x64";    Out="NodePulse-v1.0.4-macos-x64"},
-    @{RID="osx-arm64";  Out="NodePulse-v1.0.4-macos-arm64"}
+    @{RID="win-x64";    Out="NodePulse-Windows-x64.exe"},
+    @{RID="win-arm64";  Out="NodePulse-Windows-arm64.exe"},
+    @{RID="linux-x64";  Out="NodePulse-Linux-x64"},
+    @{RID="linux-arm64";Out="NodePulse-Linux-arm64"},
+    @{RID="osx-x64";    Out="NodePulse-macOS-x64"},
+    @{RID="osx-arm64";  Out="NodePulse-macOS-arm64"}
 )
 
 $total = $platforms.Count

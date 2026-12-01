@@ -11,6 +11,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
+using NodePulse.Helpers;
 using NodePulse.Models;
 
 namespace NodePulse.Services
@@ -31,7 +32,7 @@ namespace NodePulse.Services
         };
 
         private static readonly string InstallLogPath =
-            Path.Combine(AppContext.BaseDirectory, "optifine-install.log");
+            Path.Combine(PathHelper.LogsDirectory, "optifine-install.log");
 
         static OptiFineInstaller()
         {

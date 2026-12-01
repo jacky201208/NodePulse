@@ -856,7 +856,7 @@ namespace NodePulse.ViewModels
 
         private async Task ExportLaunchErrorLogAsync()
         {
-            var logPath = Path.Combine(AppContext.BaseDirectory, "mc-latest.log");
+            var logPath = Path.Combine(PathHelper.LogsDirectory, "mc-latest.log");
 
             var target = await _dialogService.ShowSaveFileAsync(
                 "导出错误日志",
@@ -1053,7 +1053,7 @@ namespace NodePulse.ViewModels
 
         private static string ReadJavaPathFromLog()
         {
-            string logPath = Path.Combine(AppContext.BaseDirectory, "mc-latest.log");
+            string logPath = Path.Combine(PathHelper.LogsDirectory, "mc-latest.log");
             const string prefix = "=== Java:";
 
             try
@@ -1102,7 +1102,7 @@ namespace NodePulse.ViewModels
 
         private static string ReadLogTail(int lineCount)
         {
-            string logPath = Path.Combine(AppContext.BaseDirectory, "mc-latest.log");
+            string logPath = Path.Combine(PathHelper.LogsDirectory, "mc-latest.log");
 
             try
             {

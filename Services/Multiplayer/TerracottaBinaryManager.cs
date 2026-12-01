@@ -63,10 +63,10 @@ namespace NodePulse.Services.Multiplayer
         }
 
         public static string GetTerracottaDir()
-            => Path.Combine(AppContext.BaseDirectory, ".NodePulse", "terracotta");
+            => Path.Combine(NodePulse.Helpers.PathHelper.DataDirectory, "terracotta");
 
         private static string GetConsentFilePath()
-            => Path.Combine(AppContext.BaseDirectory, ".NodePulse", "terracotta-consent.txt");
+            => Path.Combine(NodePulse.Helpers.PathHelper.DataDirectory, "terracotta-consent.txt");
 
         public static bool HasAcceptedTerms()
         {

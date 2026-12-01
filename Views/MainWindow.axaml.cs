@@ -1,10 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NodePulse.Helpers;
 using NodePulse.Models;
 using NodePulse.Services;
 using NodePulse.ViewModels;
@@ -82,6 +84,10 @@ public partial class MainWindow : Window
 
         BtnMin.Click += async (_, _) => await MinimizeWithAnimationAsync();
         BtnClose.Click += (_, _) => Close();
+
+        UpdateLaterBtn.Click += OnUpdateLaterClick;
+        UpdateNotesBtn.Click += OnUpdateNotesClick;
+        UpdateNowBtn.Click += OnUpdateNowClick;
 
         Closing += OnWindowClosing;
 
@@ -164,21 +170,89 @@ public partial class MainWindow : Window
         await CheckUpdateOnStartupAsync();
     }
 
-    private static async Task CheckUpdateOnStartupAsync()
+    private UpdateInfo? _pendingUpdateInfo;
+
+    private async Task CheckUpdateOnStartupAsync()
     {
         try
         {
+            if (!GlobalSettings.Load().AutoCheckUpdate) return;
+
             var info = await UpdateService.CheckForUpdatesAsync();
-            if (info != null)
-            {
-                System.Diagnostics.Debug.WriteLine(
-                    $"[Update] 发现新版本 v{info.Version}，来源: {info.Source}");
-            }
+            if (info == null) return;
+
+            _pendingUpdateInfo = info;
+
+            UpdateVersionText.Text =
+                $"新版本 v{info.Version} 已发布（当前版本 v{UpdateService.CurrentVersion}）";
+
+            var notes = info.ReleaseNotes?.Trim();
+            UpdateNotesText.Text = string.IsNullOrEmpty(notes) ? "该版本暂无更新说明。" : notes;
+
+            UpdateNotesPanel.IsVisible = false;
+            UpdateNotesBtn.Content = "查看更新日志";
+            UpdateButtonPanel.IsVisible = true;
+            UpdateProgressPanel.IsVisible = false;
+            UpdateProgressBar.Value = 0;
+            UpdateNowBtn.Content = "更新";
+
+            UpdateOverlay.IsVisible = true;
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[Update] 检查更新异常: {ex.Message}");
         }
+    }
+
+    private void OnUpdateLaterClick(object? sender, RoutedEventArgs e)
+    {
+        UpdateOverlay.IsVisible = false;
+    }
+
+    private void OnUpdateNotesClick(object? sender, RoutedEventArgs e)
+    {
+        var show = !UpdateNotesPanel.IsVisible;
+        UpdateNotesPanel.IsVisible = show;
+        UpdateNotesBtn.Content = show ? "收起更新日志" : "查看更新日志";
+    }
+
+    private async void OnUpdateNowClick(object? sender, RoutedEventArgs e)
+    {
+        if (_pendingUpdateInfo == null) return;
+
+        UpdateButtonPanel.IsVisible = false;
+        UpdateProgressPanel.IsVisible = true;
+        UpdateProgressText.Text = "正在准备下载...";
+
+        UpdateService.StageChanged += OnUpdateStageChanged;
+        UpdateService.DownloadProgressChanged += OnUpdateProgressChanged;
+
+        try
+        {
+            await UpdateService.DownloadAndApplyUpdateAsync(_pendingUpdateInfo);
+        }
+        catch (Exception ex)
+        {
+            UpdateProgressText.Text = $"更新失败：{ex.Message}";
+            UpdateProgressPanel.IsVisible = false;
+            UpdateButtonPanel.IsVisible = true;
+            UpdateNowBtn.Content = "重试";
+        }
+        finally
+        {
+            UpdateService.StageChanged -= OnUpdateStageChanged;
+            UpdateService.DownloadProgressChanged -= OnUpdateProgressChanged;
+        }
+    }
+
+    private void OnUpdateStageChanged(UpdateStage stage, string message)
+    {
+        Dispatcher.UIThread.Post(() => UpdateProgressText.Text = message);
+    }
+
+    private void OnUpdateProgressChanged(double percent)
+    {
+        Dispatcher.UIThread.Post(() => UpdateProgressBar.Value = percent);
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
@@ -405,7 +479,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var logPath = Path.Combine(AppContext.BaseDirectory, "ui.log");
+            var logPath = Path.Combine(PathHelper.LogsDirectory, "ui.log");
             File.AppendAllText(logPath,
                 $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{Environment.NewLine}{ex}{Environment.NewLine}");
         }

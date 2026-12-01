@@ -225,7 +225,7 @@
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextMutedBrush}"/>
                             <TextBlock Grid.Column="1"
-                                       Text="v1.0.4"
+                                       Text="v1.0.5"
                                        FontSize="13"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"

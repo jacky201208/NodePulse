@@ -76,7 +76,7 @@ namespace NodePulse.Services
         }
 
         public static string GetResourceDir()
-            => Path.Combine(AppContext.BaseDirectory, ".NodePulse", "optifine");
+            => Path.Combine(NodePulse.Helpers.PathHelper.DataDirectory, "optifine");
 
         public static void ClearCache()
         {

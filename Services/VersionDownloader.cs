@@ -12,6 +12,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
+using NodePulse.Helpers;
 using NodePulse.Models;
 using SharpCompress.Compressors.Xz;
 
@@ -1127,7 +1128,7 @@ namespace NodePulse.Services
 
             try
             {
-                var failedFile = Path.Combine(AppContext.BaseDirectory, "failed_downloads.txt");
+                var failedFile = Path.Combine(PathHelper.LogsDirectory, "failed_downloads.txt");
                 if (File.Exists(failedFile))
                     File.Delete(failedFile);
             }
@@ -1235,7 +1236,7 @@ namespace NodePulse.Services
 
             try
             {
-                var failedFile = Path.Combine(AppContext.BaseDirectory, "failed_downloads.txt");
+                var failedFile = Path.Combine(PathHelper.LogsDirectory, "failed_downloads.txt");
                 var lines = new List<string>
                 {
                     $"",

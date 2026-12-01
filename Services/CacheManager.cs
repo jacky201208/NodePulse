@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using NodePulse.Helpers;
 
 namespace NodePulse.Services
 {
@@ -10,7 +11,7 @@ namespace NodePulse.Services
         private static readonly object _lock = new();
 
         public static string GetCacheDir()
-            => Path.Combine(AppContext.BaseDirectory, ".NodePulse", "cache");
+            => Path.Combine(PathHelper.DataDirectory, "cache");
 
         public static string GetCategoryDir(string category)
         {

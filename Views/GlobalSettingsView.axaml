@@ -841,6 +841,22 @@
                                 <StackPanel Spacing="14">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <StackPanel Grid.Column="0" Spacing="4">
+                                            <TextBlock Text="启动时自动检查更新" Classes="rowLabel"/>
+                                            <TextBlock Text="开启后每次启动启动器会静默检查一次，有新版本才弹出提示。"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="1"
+                                                      IsChecked="{Binding AutoCheckUpdate}"
+                                                      OnContent="" OffContent=""
+                                                      VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <Separator Background="{DynamicResource SeparatorBrush}"/>
+
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0" Spacing="4">
                                             <TextBlock Text="当前版本"
                                                        FontSize="12"
                                                        Foreground="{DynamicResource TextSecondaryBrush}"/>

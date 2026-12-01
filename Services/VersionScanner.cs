@@ -39,7 +39,7 @@ namespace NodePulse.Services
         }
 
         public static string DefaultMinecraftFolder =>
-            Path.Combine(AppContext.BaseDirectory, ".minecraft");
+            Path.Combine(NodePulse.Helpers.PathHelper.LauncherDirectory, ".minecraft");
 
         public static void EnsureFolderExists(string folder)
         {
@@ -58,6 +58,79 @@ namespace NodePulse.Services
         public static void EnsureFolders()
         {
             EnsureFolderExists(MinecraftFolder);
+        }
+
+        public static void PrepareDefaultFolderOnStartup()
+        {
+            try
+            {
+                var defaultFolder = DefaultMinecraftFolder;
+                var launcherDir = NodePulse.Helpers.PathHelper.LauncherDirectory;
+                var baseDir = AppContext.BaseDirectory;
+
+                var g = GlobalSettings.Load();
+
+                var extractRoot = string.Empty;
+                if (!string.Equals(
+                        baseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                        launcherDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    extractRoot = Path.GetDirectoryName(
+                        baseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+                        ?? string.Empty;
+                }
+
+                if (!string.IsNullOrEmpty(extractRoot))
+                {
+                    var changed = g.MinecraftFolders.RemoveAll(p =>
+                        NodePulse.Helpers.PathHelper.IsUnder(p, extractRoot)) > 0;
+
+                    foreach (var key in g.MinecraftFolderNames.Keys
+                                 .Where(k => NodePulse.Helpers.PathHelper.IsUnder(k, extractRoot))
+                                 .ToList())
+                    {
+                        g.MinecraftFolderNames.Remove(key);
+                        changed = true;
+                    }
+
+                    if (NodePulse.Helpers.PathHelper.IsUnder(g.MinecraftFolder, extractRoot))
+                    {
+                        g.MinecraftFolder = "";
+                        changed = true;
+                    }
+
+                    if (changed) g.Save();
+                }
+
+                if (g.MinecraftFolders.RemoveAll(p =>
+                        string.Equals(p, defaultFolder, StringComparison.OrdinalIgnoreCase)) > 0)
+                    g.Save();
+
+                var stored = g.MinecraftFolder;
+                var isFirstRun = !File.Exists(GlobalSettings.GetSettingsPath());
+                var useDefault = isFirstRun
+                    || string.IsNullOrWhiteSpace(stored)
+                    || !Directory.Exists(stored)
+                    || string.Equals(stored, defaultFolder, StringComparison.OrdinalIgnoreCase);
+
+                if (useDefault)
+                {
+                    EnsureFolderExists(defaultFolder);
+                    _mcFolder = defaultFolder;
+
+                    if (!string.Equals(stored, defaultFolder, StringComparison.OrdinalIgnoreCase))
+                    {
+                        g.MinecraftFolder = defaultFolder;
+                        g.Save();
+                    }
+                }
+                else
+                {
+                    _mcFolder = stored;
+                }
+            }
+            catch { }
         }
 
         public static List<string> GetInstalledVersions()

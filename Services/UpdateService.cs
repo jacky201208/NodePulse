@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -35,11 +36,11 @@ namespace NodePulse.Services
 
     public static class UpdateService
     {
-        private const string GiteeApiUrl = "https://gitee.com/api/v5/repos/Jacky2012/NodePulse/releases/latest";
+        private const string GiteeApiUrl = "https://gitee.com/api/v5/repos/Jacky2012/nodepulse-update/releases/latest";
         private const string GitHubApiUrl = "https://api.github.com/repos/jacky201208/NodePulse/releases/latest";
 
-        // 单文件 .exe 直链下载 URL
-        private const string GiteeDirectDownloadBase = "https://gitee.com/Jacky2012/NodePulse/releases/download";
+        // 单文件二进制直链下载 URL
+        private const string GiteeDirectDownloadBase = "https://gitee.com/Jacky2012/nodepulse-update/releases/download";
         private const string GitHubDirectDownloadBase = "https://github.com/jacky201208/NodePulse/releases/download";
 
         private static readonly HttpClient _httpClient = new()
@@ -93,17 +94,43 @@ namespace NodePulse.Services
             return GlobalSettings.Load().UseMirror ? GiteeApiUrl : GitHubApiUrl;
         }
 
+        /// <summary>
+        /// 当前平台对应的发布物文件名。
+        /// Windows: NodePulse-Windows-x64.exe / NodePulse-Windows-arm64.exe
+        /// Linux:   NodePulse-Linux-x64 / NodePulse-Linux-arm64
+        /// macOS:   NodePulse-macOS-x64 / NodePulse-macOS-arm64
+        /// </summary>
+        public static string GetPlatformAssetName()
+        {
+            var os = PlatformHelper.IsWindows ? "Windows"
+                   : PlatformHelper.IsLinux ? "Linux"
+                   : "macOS";
+
+            var arch = RuntimeInformation.OSArchitecture == Architecture.Arm64
+                ? "arm64"
+                : "x64";
+
+            var name = $"NodePulse-{os}-{arch}";
+            return PlatformHelper.IsWindows ? name + ".exe" : name;
+        }
+
         public static async Task<UpdateInfo?> CheckForUpdatesAsync()
         {
             SetStage(UpdateStage.Checking, "正在检查更新...");
 
             try
             {
-                // 先尝试 Gitee（国内更快）
-                var info = await FetchReleaseInfoAsync(GiteeApiUrl, "gitee");
-                if (info == null)
+                // 按更新源设置决定优先顺序，失败则回退另一个源
+                var useMirror = GlobalSettings.Load().UseMirror;
+                var sources = useMirror
+                    ? new[] { (GiteeApiUrl, "gitee"), (GitHubApiUrl, "github") }
+                    : new[] { (GitHubApiUrl, "github"), (GiteeApiUrl, "gitee") };
+
+                UpdateInfo? info = null;
+                foreach (var (url, source) in sources)
                 {
-                    info = await FetchReleaseInfoAsync(GitHubApiUrl, "github");
+                    info = await FetchReleaseInfoAsync(url, source);
+                    if (info != null) break;
                 }
 
                 if (info == null)
@@ -112,7 +139,7 @@ namespace NodePulse.Services
                     return null;
                 }
 
-                if (string.IsNullOrEmpty(info.DownloadUrl) || !info.DownloadUrl.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrEmpty(info.DownloadUrl))
                 {
                     info.DownloadUrl = GetDefaultDownloadUrl(info.Version, info.Source);
                 }
@@ -131,8 +158,7 @@ namespace NodePulse.Services
         private static string GetDefaultDownloadUrl(string version, string source)
         {
             var tag = version.Contains("v") ? version : $"v{version}";
-            // 单文件发布物名称: NodePulse-win-x64.exe
-            var assetName = $"NodePulse-win-x64.exe";
+            var assetName = GetPlatformAssetName();
             return source switch
             {
                 "gitee" => $"{GiteeDirectDownloadBase}/{tag}/{assetName}",
@@ -200,6 +226,14 @@ namespace NodePulse.Services
 
         private static void CreateAndRunRestartScript(string oldExePath, string newExePath)
         {
+            if (PlatformHelper.IsWindows)
+                CreateAndRunWindowsRestartScript(oldExePath, newExePath);
+            else
+                CreateAndRunUnixRestartScript(oldExePath, newExePath);
+        }
+
+        private static void CreateAndRunWindowsRestartScript(string oldExePath, string newExePath)
+        {
             var oldExeDir = Path.GetDirectoryName(oldExePath) ?? "";
             var oldExeName = Path.GetFileName(oldExePath);
             var scriptPath = Path.Combine(oldExeDir, ".NodePulse_update.bat");
@@ -257,7 +291,45 @@ start """" ""{oldExePath}""
             Process.Start(psi);
         }
 
-        // ==================== HTTP 下载 ====================
+        private static void CreateAndRunUnixRestartScript(string oldExePath, string newExePath)
+        {
+            var oldExeDir = Path.GetDirectoryName(oldExePath) ?? "";
+            var scriptPath = Path.Combine(oldExeDir, ".nodepulse_update.sh");
+            var currentPid = Environment.ProcessId;
+
+            // LF 换行，避免 macOS/Linux 下 /bin/sh 解析出错
+            var scriptContent =
+                "#!/bin/sh\n" +
+                $"while kill -0 {currentPid} 2>/dev/null; do sleep 1; done\n" +
+                "sleep 1\n" +
+                $"rm -f \"{oldExePath}\"\n" +
+                $"mv -f \"{newExePath}\" \"{oldExePath}\"\n" +
+                $"chmod +x \"{oldExePath}\"\n" +
+                $"nohup \"{oldExePath}\" >/dev/null 2>&1 &\n" +
+                "rm -f \"$0\"\n";
+
+            File.WriteAllText(scriptPath, scriptContent, new System.Text.UTF8Encoding(false));
+
+            // 赋予执行权限
+            var chmod = new ProcessStartInfo
+            {
+                FileName = "chmod",
+                Arguments = $"+x \"{scriptPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            Process.Start(chmod)?.WaitForExit();
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = "/bin/sh",
+                Arguments = $"\"{scriptPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            Process.Start(psi);
+        }
 
         private static async Task DownloadFileAsync(string url, string destPath, CancellationToken ct)
         {
@@ -313,23 +385,50 @@ start """" ""{oldExePath}""
 
                 if (!IsNewerVersion(version)) return null;
 
-                // 获取下载 URL
+                // 获取当前平台对应的下载 URL
                 string? downloadUrl = null;
                 long fileSize = 0;
 
                 if (root.TryGetProperty("assets", out var assets))
                 {
+                    var expectedName = GetPlatformAssetName();
+                    var osToken = PlatformHelper.IsWindows ? "Windows"
+                                : PlatformHelper.IsLinux ? "Linux"
+                                : "macOS";
+                    var archToken = RuntimeInformation.OSArchitecture == Architecture.Arm64
+                        ? "arm64"
+                        : "x64";
+
+                    JsonElement? looseMatch = null;
+
                     foreach (var asset in assets.EnumerateArray())
                     {
                         var name = asset.GetProperty("name").GetString() ?? "";
-                        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                            name.Contains("NodePulse", StringComparison.OrdinalIgnoreCase))
+                        if (string.IsNullOrEmpty(name)) continue;
+
+                        if (string.Equals(name, expectedName, StringComparison.OrdinalIgnoreCase))
                         {
                             downloadUrl = asset.GetProperty("browser_download_url").GetString();
                             if (asset.TryGetProperty("size", out var sizeProp))
                                 fileSize = sizeProp.GetInt64();
                             break;
                         }
+
+                        // 兼容旧命名（NodePulse-win-x64.exe 等）
+                        if (looseMatch == null &&
+                            name.Contains("NodePulse", StringComparison.OrdinalIgnoreCase) &&
+                            name.Contains(osToken, StringComparison.OrdinalIgnoreCase) &&
+                            name.Contains(archToken, StringComparison.OrdinalIgnoreCase))
+                        {
+                            looseMatch = asset;
+                        }
+                    }
+
+                    if (downloadUrl == null && looseMatch != null)
+                    {
+                        downloadUrl = looseMatch.Value.GetProperty("browser_download_url").GetString();
+                        if (looseMatch.Value.TryGetProperty("size", out var sizeProp))
+                            fileSize = sizeProp.GetInt64();
                     }
                 }
 
@@ -358,9 +457,14 @@ start """" ""{oldExePath}""
 
         private static bool IsNewerVersion(string remoteVersion)
         {
-            return TryParseNumeric(remoteVersion, out var remote) &&
-                   TryParseNumeric(CurrentVersion, out var current) &&
-                   remote > current;
+            if (!TryParseNumeric(remoteVersion, out var remote)) return false;
+
+            var baseline = new Version(1, 0, 5);
+
+            if (!TryParseNumeric(CurrentVersion, out var current) || current < baseline)
+                current = baseline;
+
+            return remote > current;
         }
 
         private static bool TryParseNumeric(string version, out Version result)
