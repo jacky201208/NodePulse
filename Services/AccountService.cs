@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using NodePulse.Helpers;
 using NodePulse.Models;
 
 namespace NodePulse.Services
@@ -12,7 +13,7 @@ namespace NodePulse.Services
         {
             try
             {
-                return Path.Combine(AppContext.BaseDirectory, "accounts.json");
+                return Path.Combine(PathHelper.LauncherDirectory, "accounts.json");
             }
             catch
             {

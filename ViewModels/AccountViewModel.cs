@@ -418,7 +418,7 @@ namespace NodePulse.ViewModels
                     return;
                 }
 
-                var skinsDir = Path.Combine(AppContext.BaseDirectory, ".NodePulse", "skins");
+                var skinsDir = Path.Combine(PathHelper.DataDirectory, "skins");
                 Directory.CreateDirectory(skinsDir);
 
                 string targetPath;

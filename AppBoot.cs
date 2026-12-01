@@ -46,8 +46,11 @@ public class AppBoot : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        NodePulse.Helpers.PathHelper.EnsureCreated(NodePulse.Helpers.PathHelper.DataDirectory);
+        NodePulse.Helpers.PathHelper.EnsureCreated(NodePulse.Helpers.PathHelper.LogsDirectory);
         CurseForgeService.Configure(null);
         MicrosoftAuth.Configure(null);
+        VersionScanner.PrepareDefaultFolderOnStartup();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

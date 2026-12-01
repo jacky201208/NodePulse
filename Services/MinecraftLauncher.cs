@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using NodePulse.Helpers;
 using NodePulse.Models;
 
 namespace NodePulse.Services
@@ -466,7 +467,7 @@ namespace NodePulse.Services
 
             string argumentText = string.Join(" ", allArgs.Select(a =>
                 a.Contains(' ') ? $"\"{a}\"" : a));
-            string dumpFile = Path.Combine(AppContext.BaseDirectory, "last_launch_args.txt");
+            string dumpFile = Path.Combine(PathHelper.LogsDirectory, "last_launch_args.txt");
             string envDump =
                 $"JAVA_HOME          = {Environment.GetEnvironmentVariable("JAVA_HOME")}{Environment.NewLine}" +
                 $"_JAVA_OPTIONS      = {Environment.GetEnvironmentVariable("_JAVA_OPTIONS")}{Environment.NewLine}" +
@@ -506,7 +507,7 @@ namespace NodePulse.Services
             }
             catch { }
 
-            string logFile = Path.Combine(AppContext.BaseDirectory, "mc-latest.log");
+            string logFile = Path.Combine(PathHelper.LogsDirectory, "mc-latest.log");
             try
             {
                 File.WriteAllText(logFile,
@@ -1092,7 +1093,7 @@ namespace NodePulse.Services
 
         private static async Task<string?> EnsureAuthlibInjectorAsync()
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "authlib-injector.jar");
+            string path = Path.Combine(PathHelper.DataDirectory, "authlib-injector.jar");
 
             try
             {

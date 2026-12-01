@@ -36,6 +36,7 @@ failed_downloads.txt
 # ==================== 用户配置 ====================
 accounts.json
 global-settings.json
+.NodePulse/
 
 # 本地私密信息备份（含正版登录 ClientId，绝不提交）
 local-secrets.md
@@ -45,7 +46,6 @@ secrets.json
 Thumbs.db
 Desktop.ini
 .DS_Store
-# ���ع���/ɨ�����
+# ���ع���/ɨ�����
 build_output.txt
 svc-scan.txt
-

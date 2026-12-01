@@ -47,7 +47,8 @@ namespace NodePulse.Services
 
             try
             {
-                var secretsPath = Path.Combine(AppContext.BaseDirectory, "secrets.json");
+                var secretsPath = Path.Combine(
+                    NodePulse.Helpers.PathHelper.LauncherDirectory, "secrets.json");
                 if (File.Exists(secretsPath))
                 {
                     var node = System.Text.Json.Nodes.JsonNode.Parse(

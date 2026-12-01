@@ -29,6 +29,8 @@ namespace NodePulse.ViewModels
 
         public string DefaultName { get; }
 
+        public bool IsDefault { get; init; }
+
         private string _displayName;
         public string DisplayName
         {
@@ -572,6 +574,7 @@ namespace NodePulse.ViewModels
         private void RemoveFolder(FolderEntry? entry)
         {
             if (entry is null) return;
+            if (entry.IsDefault) return;
 
             var isCurrent = string.Equals(entry.Path, VersionScanner.MinecraftFolder,
                 StringComparison.OrdinalIgnoreCase);
@@ -589,20 +592,9 @@ namespace NodePulse.ViewModels
             if (isCurrent)
             {
                 var fallback = VersionScanner.DefaultMinecraftFolder;
-                VersionScanner.MinecraftFolder = fallback;
                 VersionScanner.EnsureFolderExists(fallback);
+                VersionScanner.MinecraftFolder = fallback;
                 g.MinecraftFolder = fallback;
-
-                if (!g.MinecraftFolders.Any(f =>
-                        string.Equals(f, fallback, StringComparison.OrdinalIgnoreCase)))
-                    g.MinecraftFolders.Add(fallback);
-
-                if (!MinecraftFolders.Any(f =>
-                        string.Equals(f.Path, fallback, StringComparison.OrdinalIgnoreCase)))
-                {
-                    g.MinecraftFolderNames.TryGetValue(fallback, out var fallbackName);
-                    MinecraftFolders.Add(new FolderEntry(fallback, false, fallbackName));
-                }
 
                 SelectedFilter = InstanceFilter.All;
                 OnPropertyChanged(nameof(MinecraftFolderPath));
@@ -639,8 +631,11 @@ namespace NodePulse.ViewModels
 
             VersionScanner.EnsureFolderExists(mcDir);
 
+            var isDefault = string.Equals(mcDir, VersionScanner.DefaultMinecraftFolder,
+                StringComparison.OrdinalIgnoreCase);
+
             var g = GlobalSettings.Load();
-            if (!g.MinecraftFolders.Any(f =>
+            if (!isDefault && !g.MinecraftFolders.Any(f =>
                     string.Equals(f, mcDir, StringComparison.OrdinalIgnoreCase)))
                 g.MinecraftFolders.Add(mcDir);
             g.Save();
@@ -811,14 +806,17 @@ namespace NodePulse.ViewModels
 
         private void LoadFolders()
         {
-            VersionScanner.EnsureFolderExists(VersionScanner.DefaultMinecraftFolder);
+            VersionScanner.PrepareDefaultFolderOnStartup();
 
             var g = GlobalSettings.Load();
+            var defaultFolder = VersionScanner.DefaultMinecraftFolder;
+
             var ordered = new List<string>();
 
             void AddIfMissing(string? p)
             {
                 if (string.IsNullOrWhiteSpace(p)) return;
+                if (string.Equals(p, defaultFolder, StringComparison.OrdinalIgnoreCase)) return;
                 if (ordered.Any(x => string.Equals(x, p, StringComparison.OrdinalIgnoreCase)))
                     return;
                 ordered.Add(p);
@@ -826,9 +824,15 @@ namespace NodePulse.ViewModels
 
             foreach (var p in g.MinecraftFolders) AddIfMissing(p);
             AddIfMissing(g.MinecraftFolder);
-            AddIfMissing(VersionScanner.DefaultMinecraftFolder);
 
             MinecraftFolders.Clear();
+
+            g.MinecraftFolderNames.TryGetValue(defaultFolder, out var defaultCustom);
+            MinecraftFolders.Add(new FolderEntry(defaultFolder, false, defaultCustom)
+            {
+                IsDefault = true
+            });
+
             foreach (var p in ordered)
             {
                 g.MinecraftFolderNames.TryGetValue(p, out var custom);
@@ -845,6 +849,13 @@ namespace NodePulse.ViewModels
         private void SwitchFolder(string? path)
         {
             if (string.IsNullOrEmpty(path)) return;
+
+            var isDefault = string.Equals(path, VersionScanner.DefaultMinecraftFolder,
+                StringComparison.OrdinalIgnoreCase);
+
+            if (isDefault)
+                VersionScanner.EnsureFolderExists(path);
+
             if (!Directory.Exists(path))
             {
                 StatusText = "文件夹不存在，无法切换";
@@ -856,12 +867,12 @@ namespace NodePulse.ViewModels
 
             var g = GlobalSettings.Load();
             g.MinecraftFolder = path;
-            if (!g.MinecraftFolders.Any(f =>
+            if (!isDefault && !g.MinecraftFolders.Any(f =>
                     string.Equals(f, path, StringComparison.OrdinalIgnoreCase)))
                 g.MinecraftFolders.Add(path);
             g.Save();
 
-            if (!MinecraftFolders.Any(f =>
+            if (!isDefault && !MinecraftFolders.Any(f =>
                     string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase)))
             {
                 g.MinecraftFolderNames.TryGetValue(path, out var custom);

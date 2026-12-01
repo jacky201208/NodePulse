@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using NodePulse.Helpers;
 using NodePulse.Models;
 using NodePulse.Services;
 
@@ -61,7 +62,7 @@ public partial class SkinManagerDialog : Window
 
         var imported = new List<SkinItem>();
 
-        var skinsDir = Path.Combine(AppContext.BaseDirectory, ".NodePulse", "skins");
+        var skinsDir = Path.Combine(PathHelper.DataDirectory, "skins");
         if (Directory.Exists(skinsDir))
         {
             foreach (var file in Directory.GetFiles(skinsDir, "*.png")

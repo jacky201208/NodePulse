@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using NodePulse.Helpers;
 using NodePulse.Services;
 
 namespace NodePulse.Models
@@ -100,7 +101,7 @@ namespace NodePulse.Models
         }
 
         private static string GetCachePath()
-            => Path.Combine(AppContext.BaseDirectory, ".NodePulse", "cache", "java-list.json");
+            => Path.Combine(PathHelper.DataDirectory, "cache", "java-list.json");
 
         private static readonly JsonSerializerOptions CacheJsonOpts = new()
         {

@@ -236,6 +236,42 @@
             <Setter Property="Foreground" Value="White"/>
         </Style>
 
+        <Style Selector="Button.updatePrimary">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="22 0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{StaticResource BtnGradientBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.updatePrimary:pointerover">
+            <Setter Property="Background" Value="{StaticResource BtnGradientHoverBrush}"/>
+        </Style>
+
+        <Style Selector="Button.updateGhost">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="18 0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.updateGhost:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+        </Style>
+
         <Style Selector="TextBox.panelSearch">
             <Setter Property="Height" Value="36"/>
             <Setter Property="Width" Value="220"/>
@@ -870,6 +906,77 @@
                     </Transitions>
                 </Panel.Transitions>
                 <views:VersionConfigView DataContext="{Binding Config}"/>
+            </Panel>
+
+            <Panel x:Name="UpdateOverlay"
+                   Grid.Row="0" Grid.RowSpan="2"
+                   Grid.Column="0" Grid.ColumnSpan="2"
+                   IsVisible="False"
+                   Background="#CC0E0D18">
+                <Border Width="480"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource AppWindowBackgroundBrush}"
+                        BorderBrush="{DynamicResource SeparatorBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="24"
+                        BoxShadow="0 12 32 0 #70000000">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="发现新版本"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextLinkBrush}"/>
+                            <TextBlock x:Name="UpdateVersionText"
+                                       FontSize="13"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+
+                        <Border x:Name="UpdateNotesPanel"
+                                IsVisible="False"
+                                MaxHeight="180"
+                                Background="{DynamicResource SurfacePrimaryBrush}"
+                                CornerRadius="8"
+                                Padding="12">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <SelectableTextBlock x:Name="UpdateNotesText"
+                                                     FontSize="12.5"
+                                                     TextWrapping="Wrap"
+                                                     Foreground="{DynamicResource TextMutedBrush}"/>
+                            </ScrollViewer>
+                        </Border>
+
+                        <StackPanel x:Name="UpdateProgressPanel"
+                                    IsVisible="False"
+                                    Spacing="8">
+                            <TextBlock x:Name="UpdateProgressText"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <ProgressBar x:Name="UpdateProgressBar"
+                                         Height="6"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Value="0"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="UpdateButtonPanel"
+                                    Orientation="Horizontal"
+                                    Spacing="10"
+                                    HorizontalAlignment="Right">
+                            <Button x:Name="UpdateLaterBtn"
+                                    Classes="updateGhost"
+                                    Content="以后再说"/>
+                            <Button x:Name="UpdateNotesBtn"
+                                    Classes="updateGhost"
+                                    Content="查看更新日志"/>
+                            <Button x:Name="UpdateNowBtn"
+                                    Classes="updatePrimary"
+                                    Content="更新"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </Panel>
 
             <Border x:Name="ToastHost"
