@@ -459,7 +459,7 @@ start """" ""{oldExePath}""
         {
             if (!TryParseNumeric(remoteVersion, out var remote)) return false;
 
-            var baseline = new Version(1, 0, 5);
+            var baseline = new Version(1, 0, 6);
 
             if (!TryParseNumeric(CurrentVersion, out var current) || current < baseline)
                 current = baseline;

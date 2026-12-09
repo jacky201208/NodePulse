@@ -13,6 +13,7 @@ namespace NodePulse.Models
         [JsonPropertyName("offset")]
         public int Offset { get; set; }
 
+
         [JsonPropertyName("limit")]
         public int Limit { get; set; }
 
